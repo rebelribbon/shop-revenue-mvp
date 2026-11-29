@@ -210,3 +210,54 @@ test("email second step protects records and exported data @mfa", async ({
   ).toBeVisible();
   await expect(page.getByLabel("Authenticator code")).toHaveCount(0);
 });
+
+test("new owner completes all six setup screens and resumes saved progress", async ({
+  page,
+  browser,
+}) => {
+  const email = `new-owner-${Date.now()}@example.test`;
+  const shopName = `Acceptance Auto ${Date.now()}`;
+  await page.goto("/");
+  await page.getByRole("link", { name: "Create account", exact: true }).first().click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Create a password", { exact: true }).fill(E2E_PASSWORD);
+  const since = Date.now();
+  await page.getByRole("button", { name: "Create login", exact: true }).click();
+  const confirmation = await waitForEmail(
+    email,
+    since,
+    /http:\/\/localhost:3000\/auth\/confirm\?[^\s"'<>]+/,
+  );
+  await page.goto(confirmation);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.goto("/start");
+  await completeBusinessBasics(page, "Acceptance Owner", shopName);
+  await page.getByRole("button", { name: "Save and continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Operating preferences" })).toBeVisible();
+  await page.getByLabel("Sales tax (%)", { exact: true }).fill("8.25");
+  await page.getByLabel(/I confirm this is the tax rate/).check();
+  await page.getByLabel("Labor selling rate ($/hour)", { exact: true }).fill("125");
+  await page.getByLabel("Labor cost rate ($/hour)", { exact: true }).fill("40");
+  await page.getByRole("button", { name: "Save and continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your team" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue with my team", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Customer payments" })).toBeVisible();
+  await page.getByRole("button", { name: "Finish setup", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your business is ready" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start your free trial", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Review business setup", exact: true }).click();
+  await expect(page.getByLabel("Business name", { exact: true })).toHaveValue(shopName);
+  await page.getByRole("button", { name: "Save and continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your business is ready" })).toBeVisible();
+  const fresh = await browser.newContext();
+  try {
+    const other = await fresh.newPage();
+    await other.goto("/sign-in?next=/start");
+    await other.getByLabel("Email", { exact: true }).fill(email);
+    await other.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(other.getByRole("heading", { name: "Your business is ready" })).toBeVisible();
+  } finally {
+    await fresh.close();
+  }
+});
