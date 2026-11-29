@@ -347,11 +347,9 @@ test("owner uses the visible controls from appointment through customer signatur
   // Vehicle release retains its explicit confirmation.
   page.removeAllListeners("dialog");
   page.once("dialog", (dialog) => dialog.accept());
-  await save("ro.release", () =>
-    page
-      .getByRole("button", { name: "Release vehicle & close RO", exact: true })
-      .click(),
-  );
+  await page
+    .getByRole("button", { name: "Release vehicle & close RO", exact: true })
+    .click();
   await expect(
     page.getByText("Vehicle released. RO closed.", { exact: true }),
   ).toBeVisible();
