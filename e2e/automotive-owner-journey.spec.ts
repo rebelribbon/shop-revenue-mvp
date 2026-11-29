@@ -11,6 +11,7 @@ test("owner uses the visible controls from appointment through customer signatur
   baseURL,
 }, info) => {
   test.setTimeout(240_000);
+  page.setDefaultTimeout(20_000);
   const marker = `${info.project.name}-${Date.now()}`;
   const name = `Journey ${marker}`;
   const email = `journey-${marker}@example.test`;
@@ -85,9 +86,9 @@ test("owner uses the visible controls from appointment through customer signatur
     })
     .click();
   modal = page.getByRole("dialog");
-  await expect(modal.getByLabel("Vehicle", { exact: true })).toContainText(
-    "2019 Honda Civic",
-  );
+  await expect(
+    modal.getByRole("combobox", { name: "Vehicle", exact: true }),
+  ).toContainText("2019 Honda Civic");
   await modal.getByLabel("Reason for visit", { exact: true }).fill(concern);
   await modal
     .getByRole("button", { name: "Schedule appointment", exact: true })
@@ -105,7 +106,7 @@ test("owner uses the visible controls from appointment through customer signatur
     modal.getByLabel("Customer concerns / reason for visit"),
   ).toHaveValue(concern);
   await modal
-    .getByLabel("Vehicle", { exact: true })
+    .getByRole("combobox", { name: /^Vehicle/ })
     .selectOption({ label: "2019 Honda Civic" });
   await modal.getByLabel("Mileage in", { exact: true }).fill("88001");
   await modal
@@ -132,7 +133,7 @@ test("owner uses the visible controls from appointment through customer signatur
     .click();
   await tab("Diagnose");
   await page
-    .getByLabel("Was the concern reproduced?", { exact: true })
+    .getByRole("combobox", { name: "Was the concern reproduced?", exact: true })
     .selectOption("yes");
   await page
     .getByLabel("Diagnostic trouble codes", { exact: true })
@@ -191,7 +192,7 @@ test("owner uses the visible controls from appointment through customer signatur
   await tab("Price work");
   const pricing = page.locator("#estimate-add-work");
   await pricing
-    .getByLabel("Why is this work included?", { exact: true })
+    .getByRole("combobox", { name: "Why is this work included?", exact: true })
     .selectOption("diagnosis");
   await pricing
     .getByLabel("Repair or service name", { exact: true })
