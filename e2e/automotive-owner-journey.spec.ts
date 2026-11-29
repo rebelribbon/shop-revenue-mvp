@@ -225,7 +225,7 @@ test("owner uses the visible controls from appointment through customer signatur
   const approvalLink = await waitForEmail(
     email,
     estimateAt,
-    /http:\/\/localhost:3000\/(?:estimate|packet)\/[A-Za-z0-9_-]+/,
+    /http:\/\/localhost:3000\/(?:estimate\/[A-Za-z0-9_-]+|packet\?e=[A-Za-z0-9_-]+(?:&d=[A-Za-z0-9_-]+)*)/,
   );
   const customer = await browser.newContext({ baseURL });
   try {
@@ -257,7 +257,9 @@ test("owner uses the visible controls from appointment through customer signatur
       .getByRole("button", { name: "Sign authorization", exact: true })
       .click();
     await expect(
-      portal.getByRole("heading", { name: "Decision recorded", exact: true }),
+      portal.getByRole("heading", {
+        name: /^(Decision recorded|Estimate authorization recorded)$/,
+      }),
     ).toBeVisible();
   } finally {
     await customer.close();
@@ -275,6 +277,12 @@ test("owner uses the visible controls from appointment through customer signatur
     await save("repair.line", () =>
       repair.getByRole("button", { name: "Start repair", exact: true }).click(),
     );
+    await expect(
+      repair.getByRole("button", {
+        name: "✓ Mark repair complete",
+        exact: true,
+      }),
+    ).toBeVisible();
     const notes = repair.getByRole("textbox");
     await notes.fill("Completed authorized repair and verified installation.");
     await save("repair.line", () => notes.press("Tab"));
