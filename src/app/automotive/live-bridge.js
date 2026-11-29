@@ -545,7 +545,7 @@ closeRo=async function(id){
   if(!confirm("Confirm the customer has received the vehicle and all keys?"))return;
   try{
     await liveWrite("ro.release",{jobId:id});
-    window.location.assign("/automotive?ro="+encodeURIComponent(id));
+    window.location.assign("/automotive?ro="+encodeURIComponent(id)+"&tab=payment");
   }catch(e){alert(e.message||"The repair order was not closed.");}
 };
 const centsFromForm = (amount) => {
@@ -745,7 +745,7 @@ roPayment=function(r){
     '<p class="sub">Online card payments are collected through the customer invoice link using the shop’s connected payment provider. Manual entries here record money already received; they never charge a card.</p>' +
     (issued&&due>0 ? '<button class="btn primary full" style="margin-top:16px" onclick="openModal(\'collect\',{id:\''+r.id+'\'})">Record received payment</button>' : '') +
     (issued&&!r.invoiceShared ? '<button class="btn full" style="margin-top:12px" onclick="sendInvoice(\''+r.id+'\')">Send invoice & payment link</button>' : '') +
-    (issued&&records ? '<button class="btn full" style="margin-top:12px" onclick="openModal(\'receipt\',{id:\''+r.id+'\'})">View actual payment receipts</button>' : '') +
+    (issued&&records ? '<button class="btn '+(r.released?'primary ':'')+'full" style="margin-top:12px" onclick="openModal(\'receipt\',{id:\''+r.id+'\'})">View actual payment receipts</button>' : '') +
     (issued&&due===0&&!r.released ?
       '<button class="btn primary full" style="margin-top:12px" onclick="closeRo(\''+r.id+'\')">Release vehicle & close RO</button>' : '') +
     (r.released ? '<div class="notice good" style="margin-top:14px">Vehicle released. RO closed.</div>' : '') +
