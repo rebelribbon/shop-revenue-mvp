@@ -213,6 +213,8 @@ test("owner uses the visible controls from appointment through customer signatur
     "Replace front brake rotors",
   );
   await tab("Review & send");
+  await expect(page.getByText("What we found", { exact: true })).toBeVisible();
+  await expect(page.getByText(/\{"confirmed":/)).toHaveCount(0);
   const estimateAt = Date.now();
   await page
     .getByRole("button", { name: "Finalize and email estimate →", exact: true })

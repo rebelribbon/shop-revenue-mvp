@@ -333,6 +333,17 @@ roEstimate=function(r){
 };
 // Read-only representation of the customer proposal. The secure customer
 // portal handles choices and signatures; the shop preview never authorizes work.
+function customerDiagnosisSummary(diagnosis){
+  const text=String(diagnosis||'').trim();
+  if(!text)return '';
+  let fields=null;
+  try{const value=JSON.parse(text);if(value&&typeof value==='object'&&!Array.isArray(value))fields=value;}catch{}
+  if(!fields)return '<p style="white-space:pre-wrap">'+esc(text)+'</p>';
+  const labels=[['symptoms','What we found'],['tests','How we checked'],['cause','Likely cause'],['recommendation','Our recommendation'],['codes','Diagnostic codes']];
+  const rows=labels.filter(([key])=>typeof fields[key]==='string'&&fields[key].trim()&&!(key==='codes'&&fields[key].trim().toLowerCase()==='none'))
+    .map(([key,label])=>'<div><dt><strong>'+label+'</strong></dt><dd>'+esc(fields[key])+'</dd></div>').join('');
+  return (fields.confirmed==='yes'?'<p>Diagnosis confirmed</p>':'')+(rows?'<dl class="estimate-diagnosis">'+rows+'</dl>':'');
+}
 function customerPacketPreview(r){
   const groups=new Map();
   for(const line of r.lines||[]){
@@ -378,7 +389,7 @@ function customerPacketPreview(r){
     '<p>'+esc(r.concern||"Customer concern not recorded")+'</p>'+renderWork(requested,false)+'</section>'+
     '<section style="margin-top:22px"><h3>2. What our technician found</h3>'+
     '<p class="sub">'+good+' passed · '+findings.length+' need attention or monitoring</p>'+
-    (r.inspectionAssessment?.diagnosis?'<p>'+esc(r.inspectionAssessment.diagnosis)+'</p>':"")+
+    customerDiagnosisSummary(r.inspectionAssessment?.diagnosis)+
     renderFindings+
     (inspection.length?'<details><summary>View all '+inspection.length+' recorded inspection results</summary><ul>'+
       inspection.map(i=>'<li>'+esc(i.label)+' — '+
