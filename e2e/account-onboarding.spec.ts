@@ -211,7 +211,7 @@ test("email second step protects records and exported data @mfa", async ({
   await expect(page.getByLabel("Authenticator code")).toHaveCount(0);
 });
 
-test("new owner completes all six setup screens and resumes saved progress", async ({
+test("new owner completes all six setup screens and resumes saved progress @billing-setup", async ({
   page,
   browser,
   baseURL,
@@ -234,7 +234,10 @@ test("new owner completes all six setup screens and resumes saved progress", asy
     since,
     /http:\/\/localhost:3000\/auth\/confirm\?[^\s"'<>]+/,
   );
-  await page.goto(confirmation);
+  const confirm = new URL(confirmation);
+  // The local email template points to the main server. Confirm through the
+  // same visible screen on the server that enforces subscription access.
+  await page.goto(new URL(confirm.pathname + confirm.search, baseURL).href);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/start$/);
   await completeBusinessBasics(page, "Acceptance Owner", shopName);
@@ -306,6 +309,18 @@ test("new owner completes all six setup screens and resumes saved progress", asy
   await expect(
     page.getByRole("link", { name: "Start your free trial", exact: true }),
   ).toBeVisible();
+  const blocked = await page.request.post("/automotive/actions", {
+    data: {
+      operation: "customer.create",
+      payload: {
+        firstName: "Subscription",
+        lastName: "Gate",
+        email: `blocked-${email}`,
+      },
+    },
+  });
+  expect(blocked.status()).toBe(400);
+  expect((await blocked.json()).error.message).toMatch(/trial|subscription/i);
   await page
     .getByRole("link", { name: "Review business setup", exact: true })
     .click();
@@ -328,6 +343,10 @@ test("new owner completes all six setup screens and resumes saved progress", asy
     page.getByRole("heading", { name: "Your business is ready" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Open workspace", exact: true }).click();
+  await expect(page).toHaveURL(/\/(app|automotive)$/);
+  await expect(
+    page.locator(".workspace-header, #app .app").first(),
+  ).toBeVisible();
   await page.goto("/automotive?view=settings");
   await expect(
     page.getByRole("textbox", { name: "Business legal name", exact: true }),
