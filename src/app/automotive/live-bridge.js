@@ -50,10 +50,13 @@ createRo = async (form) => {
   const f=formData(form);
   if (!f.customer || !f.vehicle) return alert("Choose a customer and vehicle.");
   try {
+    const appointment=(data.appointments||[]).find(a=>a.id===f.appointment);
     const made=await liveWrite("ro.checkin", {
       customerId:String(f.customer), vehicleId:String(f.vehicle),
       mileageIn:f.mileage || null, concerns:String(f.concern || ""),
-      technicianUserId:String(f.tech || ""), sourceAppointmentId:String(f.appointment || "")
+      technicianUserId:String(f.tech || ""), sourceAppointmentId:String(f.appointment || ""),
+      sourceRecoveryItemId:appointment?.sourceRecoveryItemId || undefined,
+      sourceContactActivityId:appointment?.sourceContactActivityId || undefined
     });
     if (data.manager && f.advisor && String(f.advisor)!==data.actor) {
       const result = await liveWrite("ro.assign-advisor", {jobId:made.id,userId:String(f.advisor)});
@@ -75,11 +78,9 @@ saveAppointment = async(form,id) => {
       if(String(f.date)!==ap.date || String(f.time)!==ap.time)
         await liveWrite("appointment.reschedule",{appointmentId:id,startsAt:when});
       const requested=String(f.status||"Scheduled");
-      const next=requested==="Canceled"?"cancelled":requested==="Scheduled"||requested==="Confirmed"?"scheduled":null;
-      if(requested==="Arrived" && ap.status!=="Arrived")
-        throw new Error("Arrival is recorded when you check the vehicle in and create its repair order.");
-      if(!next && requested!=="Arrived")throw new Error("Unsupported appointment status.");
-      if(next && !(next==="scheduled" && ["Scheduled","Confirmed","scheduled"].includes(ap.status)))
+      const next={Scheduled:"scheduled",Canceled:"cancelled","No-show":"no_show",Completed:"completed"}[requested];
+      if(!next)throw new Error("Unsupported appointment status.");
+      if(next!==ap.savedStatus)
         await liveWrite("appointment.status",{appointmentId:id,status:next});
     }else{
       await liveWrite("appointment.create",{
@@ -1035,6 +1036,35 @@ settings = function(){
 const originalRenderModal = renderModal;
 renderModal = function(){
   const m=ui.modal;
+  if(m?.type==="appointment"){
+    const ap=m.id ? data.appointments.find(a=>a.id===m.id) : null;
+    if(m.id&&!ap)return "";
+    if(ap?.ro)return modalWrap("Appointment details",
+      '<h3>'+esc(customer(ap.customer).name)+'</h3><p>'+esc(car(vehicle(ap.vehicle)))+'</p>'+
+      '<p>'+esc(ap.date)+' · '+esc(ap.time)+'</p><p>'+esc(ap.purpose)+'</p>'+
+      '<p class="notice good">Checked in. This visit is linked to its repair order.</p>'+
+      '<div class="form-actions"><button class="btn" onclick="closeModal()">Close</button>'+
+      '<a class="btn primary" href="/automotive?ro='+encodeURIComponent(ap.ro)+'">Open repair order</a></div>');
+    const c=ap?.customer||m.customerId||data.customers[0]?.id;
+    const statuses=[['scheduled','Scheduled'],['cancelled','Canceled'],['no_show','No-show'],['completed','Completed']];
+    return modalWrap(ap?"Appointment details":"Schedule appointment",
+      '<form onsubmit="event.preventDefault();saveAppointment(this,'+(ap?"'"+ap.id+"'":"null")+')" class="formgrid">'+
+      '<label>Customer<select name="customer" id="appt-customer" onchange="changeAppointmentCustomer(this.value)" required>'+optionsCustomer(c)+'</select></label>'+
+      '<label>Vehicle<select name="vehicle" id="appt-vehicle">'+optionsVehicle(c,ap?.vehicle)+'</select></label>'+
+      '<label>Appointment date<input type="date" name="date" value="'+esc(ap?.date||DAY)+'" required></label>'+
+      '<label>Time<input type="time" name="time" value="'+esc(ap?.time||'09:00')+'" required></label>'+
+      '<label class="span">Reason for visit<input name="purpose" value="'+esc(ap?.purpose||'')+'" required></label>'+
+      (ap?'<label>Status<select name="status">'+statuses.map(([value,label])=>'<option '+(ap.savedStatus===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>':'')+
+      '<div class="span form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button>'+
+      '<button class="btn '+(ap?.savedStatus==='scheduled'?'':'primary')+'">'+(ap?'Save appointment':'Schedule appointment')+'</button></div></form>'+
+      (ap?.savedStatus==='scheduled'?'<button class="btn primary full" style="margin-top:16px" onclick="openModal(\'checkin\',{customerId:\''+ap.customer+'\',appointmentId:\''+ap.id+'\'})">Check in & create RO</button>':''));
+  }
+  if(m?.type==="checkin"&&m.appointmentId){
+    const ap=data.appointments.find(a=>a.id===m.appointmentId);
+    if(ap?.ro)return modalWrap("Vehicle already checked in",'<p>This appointment already has a repair order.</p><a class="btn primary" href="/automotive?ro='+encodeURIComponent(ap.ro)+'">Open repair order</a>');
+    return originalRenderModal().replace(/(<textarea name="concern"[^>]*>)[\s\S]*?(<\/textarea>)/,
+      (_,start,end)=>start+esc(ap?.purpose||'')+end);
+  }
   if(m?.type==="proposalRecipient"){
     const recipient=data.customers.find(x=>x.id===m.id);
     if(!recipient || techView())return "";

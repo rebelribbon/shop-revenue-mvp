@@ -410,6 +410,12 @@ export async function POST(request: Request) {
           ...(id(payload.sourceAppointmentId)
             ? { sourceAppointmentId: id(payload.sourceAppointmentId) }
             : {}),
+          ...(id(payload.sourceRecoveryItemId)
+            ? { sourceRecoveryItemId: id(payload.sourceRecoveryItemId) }
+            : {}),
+          ...(id(payload.sourceContactActivityId)
+            ? { sourceContactActivityId: id(payload.sourceContactActivityId) }
+            : {}),
         });
         break;
       case "ro.pricing.add":

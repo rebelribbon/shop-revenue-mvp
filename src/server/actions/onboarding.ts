@@ -28,6 +28,7 @@ export async function advanceOnboarding(
 ): Promise<AuthFormState> {
   const meta = await getRequestMeta();
   let finish = false;
+  let nextStep = 1;
   try {
     const state = await getSessionState();
     if (state.kind === "anonymous" || !state.identity.email)
@@ -186,8 +187,9 @@ export async function advanceOnboarding(
       );
     }
     finish = step === 6;
+    nextStep = Math.min(6, step + 1);
     await saveOnboarding(state.identity.authSubject, {
-      step: Math.max(progress.step, Math.min(6, step + 1)),
+      step: Math.max(progress.step, nextStep),
       version,
       draft,
       completed: finish,
@@ -201,5 +203,5 @@ export async function advanceOnboarding(
           : toActionError(error, meta, "advanceOnboarding").message,
     };
   }
-  redirect(finish ? "/start?complete=1" : "/start");
+  redirect(finish ? "/start?complete=1" : `/start?step=${nextStep}`);
 }

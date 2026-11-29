@@ -301,6 +301,29 @@ async function renderWorkspace(request: Request) {
       const visits = technician
         ? { rows: [] }
         : await listVisitsRange(tx, localDay(start), localDay(end));
+      const appointmentJobs = visits.rows.length
+        ? await tx
+            .select({
+              appointmentId: sql<string>`${activity.data}->>'sourceAppointmentId'`,
+              jobId: activity.subjectId,
+            })
+            .from(activity)
+            .where(
+              and(
+                eq(activity.businessId, tx.businessId),
+                eq(activity.kind, "job.costed"),
+                inArray(
+                  sql<string>`${activity.data}->>'sourceAppointmentId'`,
+                  visits.rows.map((v) => v.id),
+                ),
+              ),
+            )
+            .orderBy(desc(activity.occurredAt), desc(activity.id))
+        : [];
+      const appointmentRo = new Map<string, string>();
+      for (const linked of appointmentJobs)
+        if (!appointmentRo.has(linked.appointmentId))
+          appointmentRo.set(linked.appointmentId, linked.jobId);
       const inspections = await Promise.all(
         parsed
           .slice(0, 75)
@@ -648,7 +671,20 @@ async function renderWorkspace(request: Request) {
         time: localTime(v.startsAt),
         purpose: v.reason || "Service appointment",
         advisor: v.assignedUserId ?? self,
-        status: v.status === "scheduled" ? "Scheduled" : v.status,
+        status:
+          v.status === "scheduled"
+            ? appointmentRo.has(v.id)
+              ? "Checked in"
+              : "Scheduled"
+            : v.status === "cancelled"
+              ? "Canceled"
+              : v.status === "no_show"
+                ? "No-show"
+                : "Completed",
+        savedStatus: v.status,
+        ro: appointmentRo.get(v.id) ?? null,
+        sourceRecoveryItemId: v.sourceRecoveryItemId,
+        sourceContactActivityId: v.sourceContactActivityId,
         created: v.startsAt.toISOString(),
       }));
       const tasks = [...taskRows.due, ...taskRows.later].map((item) => ({

@@ -214,6 +214,7 @@ test("email second step protects records and exported data @mfa", async ({
 test("new owner completes all six setup screens and resumes saved progress", async ({
   page,
   browser,
+  baseURL,
 }) => {
   const email = `new-owner-${Date.now()}@example.test`;
   const shopName = `Acceptance Auto ${Date.now()}`;
@@ -235,7 +236,7 @@ test("new owner completes all six setup screens and resumes saved progress", asy
   );
   await page.goto(confirmation);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.goto("/start");
+  await expect(page).toHaveURL(/\/start$/);
   await completeBusinessBasics(page, "Acceptance Owner", shopName);
   await page
     .getByRole("button", { name: "Save and continue", exact: true })
@@ -243,14 +244,51 @@ test("new owner completes all six setup screens and resumes saved progress", asy
   await expect(
     page.getByRole("heading", { name: "Operating preferences" }),
   ).toBeVisible();
+  // Reviewing an earlier step must not reset the saved resume point, and
+  // continuing must still reach the contact form that applies those details.
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page
+    .getByLabel("Business name", { exact: true })
+    .fill(`${shopName} Revised`);
+  await page
+    .getByRole("button", { name: "Save and continue", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Business information", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Street address", { exact: true })
+    .fill("123 Acceptance Lane");
+  await page
+    .getByRole("button", { name: "Save and continue", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Subscription", exact: true }),
+  ).toBeVisible();
+  const resumed = await browser.newContext({ baseURL });
+  try {
+    const other = await resumed.newPage();
+    await other.goto("/sign-in?next=/start");
+    await other.getByLabel("Email", { exact: true }).fill(email);
+    await other.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(
+      other.getByRole("heading", { name: "Operating preferences" }),
+    ).toBeVisible();
+  } finally {
+    await resumed.close();
+  }
+  await page
+    .getByRole("button", { name: "Save and continue", exact: true })
+    .click();
   await page.getByLabel("Sales tax (%)", { exact: true }).fill("8.25");
   await page.getByLabel(/I confirm this is the tax rate/).check();
   await page
     .getByLabel("Labor selling rate ($/hour)", { exact: true })
     .fill("125");
-  await page
-    .getByLabel("Labor cost rate ($/hour)", { exact: true })
-    .fill("40");
+  await page.getByLabel("Labor cost rate ($/hour)", { exact: true }).fill("40");
   await page
     .getByRole("button", { name: "Save and continue", exact: true })
     .click();
@@ -272,15 +310,29 @@ test("new owner completes all six setup screens and resumes saved progress", asy
     .getByRole("link", { name: "Review business setup", exact: true })
     .click();
   await expect(page.getByLabel("Business name", { exact: true })).toHaveValue(
-    shopName,
+    `${shopName} Revised`,
   );
   await page
     .getByRole("button", { name: "Save and continue", exact: true })
     .click();
+  await expect(page.getByLabel("Street address", { exact: true })).toHaveValue(
+    "123 Acceptance Lane",
+  );
+  await page
+    .getByRole("button", { name: "Save and continue", exact: true })
+    .click();
+  await page
+    .getByRole("link", { name: "Return to setup summary", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Your business is ready" }),
   ).toBeVisible();
-  const fresh = await browser.newContext();
+  await page.getByRole("link", { name: "Open workspace", exact: true }).click();
+  await page.goto("/automotive?view=settings");
+  await expect(
+    page.getByRole("textbox", { name: "Business legal name", exact: true }),
+  ).toHaveValue(`${shopName} Revised`);
+  const fresh = await browser.newContext({ baseURL });
   try {
     const other = await fresh.newPage();
     await other.goto("/sign-in?next=/start");
