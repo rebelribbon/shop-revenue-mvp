@@ -42,7 +42,13 @@ test("owner uses the visible controls from appointment through customer signatur
       .click();
 
   await signInWithPassword(page, "owner.b@shop-b.test");
-  await page.goto("/automotive?view=customers");
+  await expect(page).toHaveURL(/\/automotive$/);
+  await expect(page.locator("#app .app")).toBeVisible();
+  await page
+    .locator(".nav-item:visible, .screen-mobile-nav button:visible")
+    .filter({ hasText: "Customers" })
+    .first()
+    .click();
   await page
     .getByRole("button", { name: "+ Add customer", exact: true })
     .click();
