@@ -2,6 +2,7 @@ import { and, asc, eq, gte, lt, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
   appointment,
+  activity,
   asset,
   business,
   customer,
@@ -25,6 +26,47 @@ import {
 import type { RequestMeta } from "./records";
 import { audit, recordActivity } from "./records";
 import { onPlanVisitStatus } from "./service-plans";
+
+export async function lockAppointmentForCheckIn(
+  tx: TenantTx,
+  appointmentId: string,
+) {
+  const [visit] = await tx
+    .select({ id: appointment.id, status: appointment.status })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.businessId, tx.businessId),
+        eq(appointment.id, appointmentId),
+      ),
+    )
+    .for("update");
+  if (!visit) throw notFound("That appointment");
+  if (visit.status !== "scheduled")
+    throw new AppError(
+      "INVALID_TRANSITION",
+      "Only a scheduled appointment can be checked in.",
+    );
+  const [existing] = await tx
+    .select({ id: activity.subjectId })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.businessId, tx.businessId),
+        eq(activity.kind, "job.costed"),
+        eq(
+          sql<string>`${activity.data}->>'sourceAppointmentId'`,
+          appointmentId,
+        ),
+      ),
+    )
+    .limit(1);
+  if (existing)
+    throw new AppError(
+      "CONFLICT",
+      "This appointment already has a repair order. Open the existing RO from the appointment.",
+    );
+}
 
 async function shopTimezone(tx: TenantTx) {
   const [b] = await tx

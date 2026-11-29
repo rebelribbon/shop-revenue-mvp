@@ -273,7 +273,11 @@ export function ShopForm({
               Back
             </Link>
           )}
-          {step > 2 && <Link href="/app">Save the rest for later</Link>}
+          {progress.completed ? (
+            <Link href="/start">Return to setup summary</Link>
+          ) : (
+            step > 2 && <Link href="/app">Save the rest for later</Link>
+          )}
         </fieldset>
         {state && (
           <p className="notice error" role="status">

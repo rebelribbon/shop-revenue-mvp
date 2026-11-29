@@ -4,6 +4,7 @@ import { assignJob } from "@/domain/assignments";
 import { currentMemberRole } from "@/domain/membership";
 import { prepareHandoffPing, sendHandoffPing } from "@/domain/handoff-pings";
 import { createJob } from "@/domain/jobs";
+import { lockAppointmentForCheckIn } from "@/domain/appointments";
 import { checkInTitle } from "@/lib/check-in";
 import { defineShopAction } from "./define";
 
@@ -24,6 +25,8 @@ export const checkInAction = defineShopAction({
     sourceAppointmentId: z.uuid().optional(),
   }),
   run: async ({ tx, meta }, i) => {
+    if (i.sourceAppointmentId)
+      await lockAppointmentForCheckIn(tx, i.sourceAppointmentId);
     // Check-in must assign an advisor before the inspection-first RO is saved.
     // One-person owner shops can own the advisor and technician roles at once.
     const advisorUserId = tx.actor.type === "user" ? tx.actor.id : null;

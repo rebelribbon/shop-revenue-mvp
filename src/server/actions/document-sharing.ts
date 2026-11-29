@@ -13,6 +13,7 @@ import { emailProvider } from "@/providers/email";
 import { recordActivity } from "@/domain/records";
 import { and, eq } from "drizzle-orm";
 import { estimateVersion, invoice } from "@/db/schema";
+import { documentDeliveryBase } from "@/lib/document-delivery-base";
 export async function prepareDocumentShare(raw: unknown) {
   const input = z
     .object({ id: z.uuid(), kind: z.enum(["estimate", "invoice"]) })
@@ -125,8 +126,8 @@ export async function emailCustomerDocument(raw: unknown) {
         ok: false as const,
         message: "The customer opted out of email; do not send this document.",
       };
-    const base = process.env.APP_BASE_URL;
-    if (!base || !/^https:\/\//.test(base))
+    const base = documentDeliveryBase(process.env);
+    if (!base)
       return {
         ok: false as const,
         message: "Document delivery isn't configured for this site.",

@@ -73,11 +73,23 @@ jobs:
           REQUIRE_MFA=true PORT=3002 nohup pnpm start > mfa-web.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS -o /dev/null http://localhost:3002/sign-in && break; sleep 2; done
           E2E_MFA=true E2E_BASE_URL=http://localhost:3002 pnpm exec playwright test e2e/account-onboarding.spec.ts --grep '@mfa' --project=phone --output=test-results/account-mfa
+      - name: New-owner setup and subscription gate (phone and desktop)
+        run: |
+          pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
+          # Disposable placeholders enable billing enforcement; this test never
+          # starts Checkout or creates a subscription.
+          local_billing_secret=$(openssl rand -hex 24)
+          STRIPE_SECRET_KEY="sk_test_${local_billing_secret}" \
+            STRIPE_BILLING_WEBHOOK_SECRET="whsec_${local_billing_secret}" \
+            STRIPE_SUBSCRIPTION_LOOKUP_KEY=shop_revenue_monthly PORT=3004 \
+            nohup pnpm start > onboarding-web.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3004/sign-in && break; sleep 2; done
+          E2E_BASE_URL=http://localhost:3004 pnpm exec playwright test e2e/account-onboarding.spec.ts --grep '@billing-setup' --max-failures=1 --reporter=list,github
       - name: Default Automotive workspace and end-to-end RO (phone and desktop)
         run: |
           AUTOMOTIVE_UNIFIED_DEFAULT=true PORT=3003 nohup pnpm start > automotive-web.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3003/sign-in && break; sleep 2; done
-          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts --max-failures=1 --reporter=list,github
+          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --max-failures=1 --reporter=list,github
       - name: Assigned RO handoffs and technician permissions (phone and desktop)
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
@@ -90,11 +102,11 @@ jobs:
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           pnpm exec playwright test e2e/vin-scan.spec.ts --project=phone --reporter=list,github
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
-          pnpm e2e --project=phone --max-failures=0 --grep-invert 'Scan a VIN barcode|No scan button|@mfa|approved-automotive\.spec\.ts' --reporter=list,github
+          pnpm e2e --project=phone --max-failures=0 --grep-invert 'Scan a VIN barcode|No scan button|@mfa|@billing-setup|approved-automotive\.spec\.ts|automotive-owner-journey\.spec\.ts' --reporter=list,github
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           pnpm exec playwright test e2e/vin-scan.spec.ts --project=desktop --reporter=list,github
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
-          pnpm e2e --project=desktop --max-failures=0 --grep-invert 'Scan a VIN barcode|No scan button|@mfa|approved-automotive\.spec\.ts' --reporter=list,github
+          pnpm e2e --project=desktop --max-failures=0 --grep-invert 'Scan a VIN barcode|No scan button|@mfa|@billing-setup|approved-automotive\.spec\.ts|automotive-owner-journey\.spec\.ts' --reporter=list,github
       - name: Job form development-mode smoke
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
@@ -111,6 +123,7 @@ jobs:
           test ! -f automotive-web.log || tail -100 automotive-web.log
           test ! -f dev-web.log || tail -100 dev-web.log
           test ! -f mfa-web.log || tail -100 mfa-web.log
+          test ! -f onboarding-web.log || tail -100 onboarding-web.log
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
