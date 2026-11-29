@@ -187,7 +187,7 @@ export async function advanceOnboarding(
     }
     finish = step === 6;
     await saveOnboarding(state.identity.authSubject, {
-      step: Math.min(6, step + 1),
+      step: Math.max(progress.step, Math.min(6, step + 1)),
       version,
       draft,
       completed: finish,
