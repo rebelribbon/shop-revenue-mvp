@@ -1050,7 +1050,7 @@ settings = function(){
   };
   if(role()!=="owner"){delete sections.payments;delete sections.documents;}
   const section=new URLSearchParams(window.location.search).get("section");
-  if(section&&Object.hasOwn(sections,section))return pageHead(sections[section].title,sections[section].about,'<a class="btn" href="/automotive?view=settings">All settings</a>')+'<div class="stack">'+sections[section].body+'</div>';
+  if(section&&Object.hasOwn(sections,section))return pageHead(sections[section].title,sections[section].about,'<a class="btn" href="/automotive?view=settings">All settings</a>')+'<div class="stack settings-section">'+sections[section].body+'</div>';
   return pageHead("Settings","Choose a category to find the setting you need.")+'<div class="settings-category-grid">'+Object.entries(sections).map(([key,item])=>'<a class="card card-pad settings-category" href="/automotive?view=settings&section='+key+'"><h2>'+esc(item.title)+'</h2><p class="sub">'+esc(item.about)+'</p><span class="linkish">Open category</span></a>').join("")+'</div>';
 };
 const originalRenderModal = renderModal;
@@ -1154,7 +1154,7 @@ saveStaff=async function(form,id){
 };
 const removeShopMember=async(id)=>{
   if(!confirm("Remove this employee login and access from the shop?"))return;
-  try {await liveWrite("team.remove",{membershipId:id});window.location.assign("/automotive?view=settings");}
+  try {await liveWrite("team.remove",{membershipId:id});window.location.assign("/automotive?view=settings&section=team");}
   catch(e){alert(e.message || "Could not remove this user.");}
 };
 saveBusiness=async function(form){
