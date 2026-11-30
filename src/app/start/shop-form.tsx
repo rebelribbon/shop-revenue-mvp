@@ -18,17 +18,20 @@ export function ShopForm({
   progress,
   step,
   billingReady,
+  billingReturned = false,
   profile,
 }: {
   progress: OnboardingProgress;
   step: number;
   billingReady: boolean;
+  billingReturned?: boolean;
   profile?: {
     taxRateBps: number;
     laborSellRateCents: number;
     laborCostRateCents: number;
     partsTaxableDefault: boolean;
     laborTaxableDefault: boolean;
+    taxRateConfirmedAt?: Date | null;
   };
 }) {
   const [state, action, pending] = useActionState(advanceOnboarding, null);
@@ -50,13 +53,21 @@ export function ShopForm({
             processing fees are separate.
           </p>
           {billingReady ? (
-            <p className="notice ok">Your trial or subscription is active.</p>
+            <p className="notice ok">
+              Your trial or subscription is active. Continue below to finish
+              business setup.
+            </p>
           ) : (
-            <BillingButton
-              kind="start"
-              label="Start 14-day free trial"
-              primary={false}
-            />
+            <BillingButton kind="start" label="Start 14-day free trial" />
+          )}
+          {billingReturned && !billingReady && (
+            <p role="status">
+              Stripe is still confirming your trial.{" "}
+              <Link href="/start?billing=returned">
+                Check trial status again
+              </Link>
+              , or continue setup while it finishes.
+            </p>
           )}
           <p>
             You can finish setup now. An active trial or subscription is
@@ -69,11 +80,19 @@ export function ShopForm({
           <p>
             Working solo? You already have owner, advisor and technician access.
           </p>
-          <Link className="btn secondary" href="/app/settings/team">
+          <Link
+            className="btn secondary"
+            href={
+              automotive
+                ? "/automotive?view=settings&section=team"
+                : "/app/settings/team"
+            }
+          >
             Invite team members
           </Link>
           <p>
-            Invite people and choose their roles, then return here to continue.
+            Optional. Invite people now and use “Back to business setup” to
+            return, or continue without inviting anyone.
           </p>
         </>
       )}
@@ -89,6 +108,10 @@ export function ShopForm({
           <p>
             You can do this later in Settings. This is separate from your Shop
             Revenue subscription.
+          </p>
+          <p>
+            You can record cash, check, or payments received elsewhere without
+            connecting online payments.
           </p>
         </>
       )}
@@ -201,6 +224,11 @@ export function ShopForm({
           )}
           {step === 4 && (
             <>
+              <p>
+                Choose the sales tax rate your business uses on invoices. Hourly
+                prices and internal costs below are optional and can be added
+                later.
+              </p>
               <label htmlFor="setup-tax">Sales tax (%)</label>
               <input
                 id="setup-tax"
@@ -210,7 +238,10 @@ export function ShopForm({
                 min="0"
                 max="20"
                 step="0.01"
-                defaultValue={(profile?.taxRateBps ?? 0) / 100}
+                defaultValue={
+                  profile?.taxRateConfirmedAt ? profile.taxRateBps / 100 : ""
+                }
+                placeholder="Your chosen invoice tax rate"
                 required
               />
               <label>
@@ -233,39 +264,67 @@ export function ShopForm({
                 />{" "}
                 Labor is taxable by default
               </label>
-              <label htmlFor="setup-labor">Labor selling rate ($/hour)</label>
-              <input
-                id="setup-labor"
-                name="laborSellRate"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max="1000000"
-                step="0.01"
-                defaultValue={(profile?.laborSellRateCents ?? 0) / 100}
-                required
-              />
-              <label htmlFor="setup-labor-cost">Labor cost rate ($/hour)</label>
-              <input
-                id="setup-labor-cost"
-                name="laborCostRate"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max="1000000"
-                step="0.01"
-                defaultValue={(profile?.laborCostRateCents ?? 0) / 100}
-                required
-              />
+              <details>
+                <summary>Optional: hourly prices and internal costs</summary>
+                <p>
+                  These are defaults for pricing and profit estimates. Leave a
+                  rate blank if you have not worked it out yet; blank does not
+                  mean your cost is zero.
+                </p>
+                <label htmlFor="setup-labor">Labor selling rate ($/hour)</label>
+                <p id="setup-labor-help">
+                  What you charge a customer for one hour of labor.
+                </p>
+                <input
+                  id="setup-labor"
+                  name="laborSellRate"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  defaultValue={
+                    profile?.laborSellRateCents
+                      ? profile.laborSellRateCents / 100
+                      : ""
+                  }
+                  aria-describedby="setup-labor-help"
+                />
+                <label htmlFor="setup-labor-cost">
+                  Labor cost rate ($/hour)
+                </label>
+                <p id="setup-cost-help">
+                  Your internal cost for one hour of labor. Customers never see
+                  this figure.
+                </p>
+                <input
+                  id="setup-labor-cost"
+                  name="laborCostRate"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  defaultValue={
+                    profile?.laborCostRateCents
+                      ? profile.laborCostRateCents / 100
+                      : ""
+                  }
+                  aria-describedby="setup-cost-help"
+                />
+              </details>
             </>
           )}
-          <button className="btn primary" disabled={pending}>
+          <button
+            className={`btn ${step === 3 && !billingReady ? "secondary" : "primary"}`}
+            disabled={pending}
+          >
             {pending
               ? "Saving…"
               : step === 6
                 ? "Finish setup"
                 : step === 5
-                  ? "Continue with my team"
+                  ? "Continue without inviting anyone"
                   : "Save and continue"}
           </button>
           {step > 1 && (

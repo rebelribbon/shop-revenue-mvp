@@ -169,3 +169,36 @@ Call, Text and Email sit in a dedicated row at the very top of the customer reco
 ## Owner convenience shortcuts
 
 Open jobs/ROs expose the same permission-aware native contact actions so the owner can follow up without returning to the customer. RO/job references and recorded VINs have a Copy control with confirmed success or a manual-copy fallback. Recent customer shortcuts are capped at four, kept on the device, and keyed by business and signed-in actor; the public demo uses its own scope. Malformed cache entries are ignored, and legacy unscoped names are not displayed. Appointment creation selects the customer's vehicle/property only when exactly one matching target exists; explicit selections are retained and multiple targets require a choice. Browser coverage checks copied identifiers, correct-recipient RO links, recent navigation and cache separation, and single-versus-multiple vehicle appointment selection.
+
+## First-owner flow and categorized settings — November 30
+
+Settings opens five categories: Business, Team & access, Billing & payments,
+Estimates & documents, and Account & security. Only the selected category's forms
+are rendered; All settings returns to the category menu. Team changes and business
+saves return to their own category. Role restrictions remain server-enforced.
+
+A new owner returning from subscription checkout resumes the saved setup step.
+The setup screen reconciles subscription status before displaying it and retains
+an explicit pending state while confirmation is outstanding. Existing shops and
+completed setup keep the normal billing return. Optional team/payment detours show
+Back to business setup. Tax requires an explicit chosen rate and confirmation;
+blank optional hourly rates preserve existing defaults instead of overwriting them.
+
+Automotive first-customer entry uses the same contact form as the workspace.
+Contact details can be added later; sending an estimate still requires a valid
+recipient. Adding a customer or vehicle during check-in returns to the same visit,
+retaining concern, mileage, assignments and appointment context. Canceling that
+child form returns to the visit. The owner is preselected for both responsibilities
+when no other active employee is present.
+
+The main RO action now invokes its actual next-step action, including Review &
+send and the owner's own technician work. The advisor inspection page displays
+progress and directs the owner to the real diagnosis/checklist instead of exposing
+a finding form whose values were discarded. Unavailable invoice/payment tools
+explain their prerequisite instead of showing a misleading zero balance.
+
+Documents groups recorded inspection findings, current estimate, invoice snapshot,
+signed authorization versions and actual payment receipts inside the RO. Reports
+uses the existing owner-only report calculations and CSV export with period/date
+filters. No payment is simulated, no customer signature is substituted, and no
+billing, assignment, tax-confirmation or tenant boundary is relaxed.

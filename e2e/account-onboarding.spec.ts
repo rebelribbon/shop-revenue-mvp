@@ -241,6 +241,11 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/start$/);
   await completeBusinessBasics(page, "Acceptance Owner", shopName);
+  await page.goto("/app/settings/billing?started=1");
+  await expect(page).toHaveURL(/\/start\?billing=returned$/);
+  await expect(
+    page.getByRole("heading", { name: "Subscription", exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Save and continue", exact: true })
     .click();
@@ -289,6 +294,9 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   await page.getByLabel("Sales tax (%)", { exact: true }).fill("8.25");
   await page.getByLabel(/I confirm this is the tax rate/).check();
   await page
+    .getByText("Optional: hourly prices and internal costs", { exact: true })
+    .click();
+  await page
     .getByLabel("Labor selling rate ($/hour)", { exact: true })
     .fill("125");
   await page.getByLabel("Labor cost rate ($/hour)", { exact: true }).fill("40");
@@ -297,14 +305,29 @@ test("new owner completes all six setup screens and resumes saved progress @bill
     .click();
   await expect(page.getByRole("heading", { name: "Your team" })).toBeVisible();
   await page
-    .getByRole("button", { name: "Continue with my team", exact: true })
+    .getByRole("link", { name: "Invite team members", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Team & access", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Back to business setup", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Your team", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Continue without inviting anyone",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("heading", { name: "Customer payments" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Finish setup", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Your business is ready" }),
+    page.getByRole("heading", { name: "Your business setup is saved" }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Start your free trial", exact: true }),
@@ -340,14 +363,14 @@ test("new owner completes all six setup screens and resumes saved progress @bill
     .getByRole("link", { name: "Return to setup summary", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Your business is ready" }),
+    page.getByRole("heading", { name: "Your business setup is saved" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Open workspace", exact: true }).click();
   await expect(page).toHaveURL(/\/(app|automotive)$/);
   await expect(
     page.locator(".workspace-header, #app .app").first(),
   ).toBeVisible();
-  await page.goto("/automotive?view=settings");
+  await page.goto("/automotive?view=settings&section=business");
   await expect(
     page.getByRole("textbox", { name: "Business legal name", exact: true }),
   ).toHaveValue(`${shopName} Revised`);
@@ -359,7 +382,7 @@ test("new owner completes all six setup screens and resumes saved progress @bill
     await other.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
     await other.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(
-      other.getByRole("heading", { name: "Your business is ready" }),
+      other.getByRole("heading", { name: "Your business setup is saved" }),
     ).toBeVisible();
   } finally {
     await fresh.close();

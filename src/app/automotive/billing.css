@@ -506,7 +506,83 @@ body.billing-view {
   font-size: 16px;
   line-height: 1.5;
 }
+.settings-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.settings-category {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 160px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.settings-category h2 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.content .btn,
+.modal .btn,
+.modal .xbtn {
+  min-width: 48px;
+  min-height: 48px;
+}
+.settings-category .sub,
+.getting-started .sub {
+  color: #52647a;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.settings-section {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.settings-section .formgrid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.settings-section label,
+.settings-section input,
+.settings-section select,
+.settings-section textarea {
+  font-size: 16px;
+}
+.setup-return,
+.getting-started {
+  margin-bottom: 24px;
+}
+.report-filters {
+  display: grid;
+  gap: 16px;
+}
+.report-filters label {
+  display: grid;
+  gap: 8px;
+  font-size: 16px;
+}
+.report-field {
+  display: grid;
+  gap: 8px;
+}
+.report-filters input,
+.report-filters select {
+  min-height: 48px;
+  font-size: 16px;
+}
+.archive-checks {
+  display: grid;
+  gap: 16px;
+  margin-block: 16px;
+  padding-inline-start: 24px;
+  font-size: 16px;
+  line-height: 1.5;
+}
 @media (max-width: 760px) {
+  .settings-category-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .estimate-work-heading,
   .estimate-work-actions {
     display: grid;

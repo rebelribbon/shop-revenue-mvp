@@ -34,6 +34,9 @@ import {
 } from "@/lib/payment-requirements";
 import { stripeClient } from "@/lib/stripe";
 import { workspaceUnavailableResponse } from "@/lib/workspace-unavailable";
+import { readOnboarding } from "@/domain/onboarding";
+import { REPORTS, presetRange, runReport } from "@/domain/reports";
+import { localDateKey } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -106,6 +109,13 @@ async function renderWorkspace(request: Request) {
   );
   if (ownerSettingsView && session.role !== "owner")
     redirect("/automotive?view=settings");
+  const setup =
+    session.role === "owner" && session.actor.authSubject
+      ? await readOnboarding(session.actor.authSubject)
+      : null;
+  const setupInProgress = !!setup && setup.version > 0 && !setup.completed;
+  if (billingView && params.has("started") && setupInProgress)
+    redirect("/start?billing=returned");
   if (billingView && session.actor.type === "user")
     await refreshShopSubscription(session.businessId).catch(() =>
       logger.warn({ event: "billing.refresh_failed" }),
@@ -118,6 +128,40 @@ async function renderWorkspace(request: Request) {
     async (tx) => {
       const profile = await getBusinessProfile(tx);
       if (!isAutomotive(profile?.businessType ?? "automotive")) return null;
+      const reportKey =
+        REPORTS.find((entry) => entry.key === params.get("report"))?.key ??
+        "payments";
+      const validDay = (value: string | null): value is string =>
+        !!value &&
+        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        Number.isFinite(Date.parse(value + "T12:00:00Z")) &&
+        new Date(value + "T12:00:00Z").toISOString().slice(0, 10) === value;
+      const from = params.get("from"),
+        to = params.get("to");
+      const rangeName = [
+        "month",
+        "last-month",
+        "quarter",
+        "last-quarter",
+        "year",
+        "last-year",
+      ].includes(params.get("range") ?? "")
+        ? params.get("range")!
+        : "month";
+      const reportRange =
+        validDay(from) && validDay(to) && from <= to
+          ? { from, to }
+          : presetRange(rangeName, localDateKey(new Date(), profile.timezone));
+      const report =
+        params.get("view") === "reports" && session.role === "owner"
+          ? {
+              key: reportKey,
+              range: reportRange,
+              preset: rangeName,
+              choices: REPORTS,
+              ...(await runReport(tx, reportKey, reportRange)),
+            }
+          : null;
       const approvedAuthorization = await resolveAuthorizationPolicy(
         tx,
         profile?.jurisdictionCode ?? "US-TX",
@@ -588,6 +632,12 @@ async function renderWorkspace(request: Request) {
             workStatus: flow?.work ?? "not_recorded",
             invoiceId: flow?.currentInvoice?.id ?? null,
             invoiceNumber: flow?.currentInvoice?.number ?? null,
+            invoiceLines: technician
+              ? []
+              : (flow?.currentInvoice?.snapshot.lines ?? []).map((line) => ({
+                  description: line.description,
+                  totalCents: line.totalCents,
+                })),
             invoiceEmailSubmitted: moneyDate(
               documentEventTime.get(
                 `document.email_submitted:${flow?.currentInvoice?.id}`,
@@ -739,6 +789,8 @@ async function renderWorkspace(request: Request) {
         actor: self,
         business: profile?.dba || profile?.legalName || "Automotive repair",
         businessType: "automotive",
+        onboarding: setupInProgress ? { step: setup!.step } : null,
+        report,
         isLive: true,
         authorizationPolicyReady: !!approvedAuthorization,
         authorizationPolicyBody: approvedAuthorization?.body ?? null,

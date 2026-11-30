@@ -7,7 +7,7 @@ import { getSessionState } from "@/server/auth/session";
 import { sessionNeedsMfa } from "@/server/auth/assurance";
 import { readOnboarding } from "@/domain/onboarding";
 import { getBusinessProfile } from "@/domain/business-profile";
-import { shopBillingAccess } from "@/domain/billing";
+import { refreshShopSubscription, shopBillingAccess } from "@/domain/billing";
 import { withTenant } from "@/db/tenant";
 import { ShopForm } from "./shop-form";
 export default async function StartShop({ searchParams }: PageProps<"/start">) {
@@ -21,6 +21,8 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
     redirect("/app");
   const progress = await readOnboarding(state.identity.authSubject);
   const params = await searchParams;
+  if (params.billing === "returned" && state.kind === "shop")
+    await refreshShopSubscription(state.session.businessId).catch(() => {});
   const requested = Number(params.step);
   const step =
     Number.isInteger(requested) && requested > 0 && requested <= progress.step
@@ -43,12 +45,15 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
     <HydratedMain id="main-content" tabIndex={-1}>
       <h1>
         {progress.completed && !params.step
-          ? "Your business is ready"
+          ? "Your business setup is saved"
           : "Set up your business"}
       </h1>
       {progress.completed && !params.step ? (
         <section className="card">
-          <p>Your business details and preferences are saved.</p>
+          <p>
+            Your business details are saved. Your next step is to add a
+            customer, then their vehicle or service location.
+          </p>
           <ul>
             <li>Business profile: saved</li>
             <li>Sign-in security: verified</li>
@@ -64,7 +69,9 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
             className="btn primary"
             href={
               details && canMakeChanges(details.billing)
-                ? "/app/customers/new"
+                ? details.profile?.businessType === "automotive"
+                  ? "/automotive?view=customers&newCustomer=1"
+                  : "/app/customers/new"
                 : "/app/settings/billing"
             }
           >
@@ -72,6 +79,11 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
               ? "Add your first customer"
               : "Start your free trial"}
           </Link>
+          <p>
+            Team invitations and online customer payments can wait until you
+            need them. Before sending your first estimate, review your shop’s
+            customer authorization terms in Settings.
+          </p>
           <p>
             <Link href="/app">Open workspace</Link> ·{" "}
             <Link href="/start?step=1">Review business setup</Link>
@@ -84,6 +96,7 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
           step={step}
           profile={details?.profile}
           billingReady={!!details && canMakeChanges(details.billing)}
+          billingReturned={params.billing === "returned"}
         />
       ) : (
         <p>New business signup is being configured.</p>

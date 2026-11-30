@@ -17,9 +17,15 @@ import {
 import { requireShopSession } from "@/server/views/shop";
 import { handoffPingsOn } from "@/domain/handoff-pings";
 import { setHandoffPingsAction } from "@/server/actions/assignments";
+import { readOnboarding } from "@/domain/onboarding";
+import Link from "next/link";
 
 export default async function TeamPage() {
   const s = await requireShopSession("/app/settings/team");
+  const setup =
+    s.role === "owner" && s.actor.authSubject
+      ? await readOnboarding(s.actor.authSubject)
+      : null;
   const { team, delivery, expired, pingsOn, canManage } = await withTenant(
     s.businessId,
     s.actor,
@@ -72,6 +78,13 @@ export default async function TeamPage() {
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
       <h1>Team</h1>
+      {setup && setup.version > 0 && !setup.completed && (
+        <p>
+          <Link className="btn secondary" href="/start">
+            Back to business setup
+          </Link>
+        </p>
+      )}
       <p className="muted">
         One login can cover more than one responsibility. Your owner login
         includes management, service advisor and technician access. Assign
