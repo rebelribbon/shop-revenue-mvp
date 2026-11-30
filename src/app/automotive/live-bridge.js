@@ -1431,7 +1431,7 @@ renderModal = function() {
     if (appointment?.ro) return beforeFirstUseRenderModal();
     const c = m.customerId || appointment?.customer || data.customers[0]?.id || "";
     return modalWrap("New repair order — check-in",
-      '<p class="notice">'+(soloOwner() ? 'Working solo? You are selected as both advisor and technician. You can complete every step with this login.' : 'Choose the customer and vehicle, describe the visit, then assign the work.')+'</p>'+
+      '<p class="notice">'+(soloOwner() ? 'Working solo? You are selected as both advisor and technician. You can complete every step with this login.' : 'Choose the customer and vehicle, describe the visit, then assign the work.')+' Detailed pricing happens only after inspection.</p>'+
       '<form class="formgrid" onsubmit="event.preventDefault();createRo(this)">'+
       '<input type="hidden" name="appointment" value="'+esc(m.appointmentId||"")+'">'+
       '<label class="span">Customer<select name="customer" id="checkin-customer" onchange="changeCheckinCustomer(this.value)" required><option value="">Select customer</option>'+optionsCustomer(c)+'</select><button class="btn small" type="button" onclick="openModal(\'customer\')">+ Add a new customer</button></label>'+
