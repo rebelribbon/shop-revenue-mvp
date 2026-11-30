@@ -56,9 +56,9 @@ test("owner uses the visible controls from appointment through customer signatur
   let modal = page.getByRole("dialog");
   await modal.getByLabel("Full name", { exact: true }).fill(name);
   await modal
-    .getByLabel("Mobile phone", { exact: true })
+    .getByLabel(/^Mobile phone/)
     .fill(`+1210555${String(Date.now()).slice(-4)}`);
-  await modal.getByLabel("Email address", { exact: true }).fill(email);
+  await modal.getByLabel(/^Email address/).fill(email);
   await modal
     .getByRole("button", { name: "Create customer", exact: true })
     .click();
