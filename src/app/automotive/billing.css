@@ -562,6 +562,10 @@ body.billing-view {
   gap: 8px;
   font-size: 16px;
 }
+.report-field {
+  display: grid;
+  gap: 8px;
+}
 .report-filters input,
 .report-filters select {
   min-height: 48px;
