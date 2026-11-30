@@ -87,9 +87,14 @@ jobs:
           E2E_BASE_URL=http://localhost:3004 pnpm exec playwright test e2e/account-onboarding.spec.ts --grep '@billing-setup' --max-failures=1 --reporter=list,github
       - name: Default Automotive workspace and end-to-end RO (phone and desktop)
         run: |
+          pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           AUTOMOTIVE_UNIFIED_DEFAULT=true PORT=3003 nohup pnpm start > automotive-web.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3003/sign-in && break; sleep 2; done
-          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --max-failures=1 --reporter=list,github
+          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --project=phone --max-failures=1 --reporter=list,github
+          # Each device signs in with the same disposable owners. Reset only
+          # this loopback stack between devices, as in the other E2E batches.
+          pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
+          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --project=desktop --max-failures=1 --reporter=list,github
       - name: Assigned RO handoffs and technician permissions (phone and desktop)
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
