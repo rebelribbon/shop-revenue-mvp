@@ -523,7 +523,9 @@ body.billing-view {
   font-size: 24px;
   overflow-wrap: anywhere;
 }
-.settings-section .btn {
+.content .btn,
+.modal .btn,
+.modal .xbtn {
   min-width: 48px;
   min-height: 48px;
 }
