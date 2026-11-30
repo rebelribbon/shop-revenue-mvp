@@ -81,6 +81,7 @@ test("Automotive entry redirects before streaming the legacy workspace", async (
   await signInAutomotive(page);
   for (const [path, target] of [
     ["/app", "/automotive"],
+    ["/app/settings", "/automotive?view=settings"],
     ["/app/settings/billing?started=1", "/automotive?view=billing&started=1"],
     [
       "/app/settings/payments?stripe=canceled",
@@ -991,7 +992,11 @@ test("new RO keeps the visit details when adding a customer and vehicle", async 
   await expect(page).toHaveURL(/automotive\?ro=[0-9a-f-]{36}$/);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "2020 Honda Accord", exact: true }),
+    page.getByRole("heading", {
+      name: "2020 Honda Accord",
+      exact: true,
+      level: 1,
+    }),
   ).toBeVisible();
   await expect(page.locator(".ro-header")).toContainText(
     "Oil service and check a vibration.",

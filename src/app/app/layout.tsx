@@ -63,6 +63,8 @@ export default async function ShopLayout({
   }
   if (auto && unified && path === "/app/customers/new")
     redirect("/automotive?view=customers&newCustomer=1");
+  if (auto && unified && path === "/app/settings")
+    redirect("/automotive?view=settings");
 
   // Redirect before returning any legacy sidebar, header or navigation.
   // Preserve bookmarked follow-up filters and Home Services routes.
