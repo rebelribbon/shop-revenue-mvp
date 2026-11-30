@@ -1541,7 +1541,10 @@ content=function(){
 };
 const beforeFirstUseAuthorization=shopAuthorizationPage;
 shopAuthorizationPage=function(){
-  return beforeFirstUseAuthorization().replace('<form class="authorization-settings-form"','<div class="notice"><h3>Use the authorization text your shop already uses</h3><p>Copy the customer approval wording from your current estimate or paper repair order into the box below. Review it before enabling it. Customers will see this exact wording before signing.</p><p>You only set this up once. Your current repair order is saved while you do this.</p></div><form class="authorization-settings-form"');
+  const id=new URLSearchParams(window.location.search).get("returnRo");
+  let html=beforeFirstUseAuthorization();
+  if(id&&data.ros.some(r=>r.id===id))html=html.replace('<a class="btn" href="/automotive?view=settings">Back to settings</a>','<a class="btn" href="/automotive?ro='+encodeURIComponent(id)+'&amp;tab=proposal">Back to estimate</a>');
+  return html.replace('<form class="authorization-settings-form"','<div class="notice"><h3>Use the authorization text your shop already uses</h3><p>Copy the customer approval wording from your current estimate or paper repair order into the box below. Review it before enabling it. Customers will see this exact wording before signing.</p><p>You only set this up once. Your current repair order is saved while you do this.</p></div><form class="authorization-settings-form"');
 };
 const beforeFirstUseInvoice=roInvoice;
 roInvoice=function(r){

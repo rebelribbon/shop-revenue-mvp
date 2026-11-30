@@ -58,11 +58,7 @@ export function ShopForm({
               business setup.
             </p>
           ) : (
-            <BillingButton
-              kind="start"
-              label="Start 14-day free trial"
-              primary={false}
-            />
+            <BillingButton kind="start" label="Start 14-day free trial" />
           )}
           {billingReturned && !billingReady && (
             <p role="status">
@@ -319,7 +315,10 @@ export function ShopForm({
               </details>
             </>
           )}
-          <button className="btn primary" disabled={pending}>
+          <button
+            className={`btn ${step === 3 && !billingReady ? "secondary" : "primary"}`}
+            disabled={pending}
+          >
             {pending
               ? "Saving…"
               : step === 6
