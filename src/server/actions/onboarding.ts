@@ -151,16 +151,22 @@ export async function advanceOnboarding(
         .min(0)
         .max(20)
         .parse(form.get("taxPercent"));
-      const laborSellRate = z.coerce
-        .number()
-        .min(0)
-        .max(1000000)
-        .parse(form.get("laborSellRate"));
-      const laborCostRate = z.coerce
-        .number()
-        .min(0)
-        .max(1000000)
-        .parse(form.get("laborCostRate"));
+      const laborSellRate =
+        String(form.get("laborSellRate") ?? "").trim() === ""
+          ? undefined
+          : z.coerce
+              .number()
+              .min(0)
+              .max(1000000)
+              .parse(form.get("laborSellRate"));
+      const laborCostRate =
+        String(form.get("laborCostRate") ?? "").trim() === ""
+          ? undefined
+          : z.coerce
+              .number()
+              .min(0)
+              .max(1000000)
+              .parse(form.get("laborCostRate"));
       await withTenant(
         state.session.businessId,
         state.session.actor,
@@ -177,8 +183,14 @@ export async function advanceOnboarding(
             region: p.region,
             postalCode: p.postalCode,
             taxRateBps: Math.round(taxPercent * 100),
-            laborSellRateCents: Math.round(laborSellRate * 100),
-            laborCostRateCents: Math.round(laborCostRate * 100),
+            laborSellRateCents:
+              laborSellRate === undefined
+                ? undefined
+                : Math.round(laborSellRate * 100),
+            laborCostRateCents:
+              laborCostRate === undefined
+                ? undefined
+                : Math.round(laborCostRate * 100),
             partsTaxableDefault: form.get("partsTaxableDefault") === "on",
             laborTaxableDefault: form.get("laborTaxableDefault") === "on",
             taxConfirmed: form.get("taxConfirmed") === "on",

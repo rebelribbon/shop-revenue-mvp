@@ -28,6 +28,7 @@ const putCustomer = async (form, id) => {
     if (id) {payload.customerId=id; await liveWrite("customer.update", payload);}
     else {
       const made=await liveWrite("customer.create",payload);
+      if(returnToCheckIn("customer", {id:made.id,name:String(f.name),phone:payload.phone,email:payload.email,address:payload.addressLine1,notes:payload.notes,advisor:payload.assignedUserId}))return;
       window.location.assign("/automotive?customer=" + encodeURIComponent(made.id));
       return;
     }
@@ -43,6 +44,7 @@ saveVehicle = async (form) => {
       make:String(f.make || ""), model:String(f.model || ""),
       mileage:f.mileage || null, vin:String(f.vin || ""), plate:String(f.plate || "")
     });
+    if(returnToCheckIn("vehicle", {id:made.id,customer:String(f.customer),year:Number(f.year),make:String(f.make),model:String(f.model),mileage:Number(f.mileage||0),vin:String(f.vin||""),plate:String(f.plate||"")}))return;
     window.location.assign("/automotive?vehicle=" + encodeURIComponent(made.id));
   } catch(e) {alert(e.message || "Vehicle not saved.");}
 };
@@ -832,7 +834,7 @@ window.refreshShopStripe = async function(){
   try {
     if (data.paymentSetup?.connected && data.paymentSetup?.available)
       await liveWrite("payments.refresh", {});
-    window.location.assign("/automotive?view=settings");
+    window.location.assign("/automotive?view=settings&section=payments");
   } catch(e) {
     alert(e.message || "Could not refresh payment status.");
   } finally { stripeSetupBusy = false; }
@@ -1039,10 +1041,17 @@ settings = function(){
     '<label class="span"><input name="taxConfirmed" type="checkbox" value="on"> I confirm this is the tax rate I chose for my business.</label>' +
     '<div class="span form-actions"><button class="btn primary">Save business settings</button></div></form>' :
     '<p class="sub">' + esc(data.business) + ' · Automotive Repair</p><p class="secondarytext">Only the owner can change tax or company details.</p>';
-  return pageHead("Settings","Your real team, permissions and business details.") +
-    '<div class="stack">' + shopBillingSettings() + shopStripeSettings() + shopAuthorizationSettings() + team +
-    '<section class="card card-pad"><div class="section-head"><h2>Business profile</h2>' + pill("Automotive Repair","blue") + '</div>' + profile + '</section>' +
-    '<section class="card card-pad"><h2>Account & security</h2><p class="sub">Signed in as ' + esc(staff(data.actor).name) + ' · ' + esc(data.currentRole) + '. Role permissions are enforced by your account.</p><div class="form-actions"><a class="btn" href="/verify?settings=1&next=%2Fautomotive%3Fview%3Dsettings">Sign-in security</a>' + (role() === "owner" ? '<a class="btn" href="/start">Resume business setup</a>' : '') + '</div><form action="/auth/sign-out" method="post" style="margin-top:16px"><button class="btn" type="submit" style="min-height:48px">Sign out</button></form></section></div>';
+  const sections={
+    business:{title:"Business",about:"Contact details, address, time zone, tax and hourly rates.",body:'<section class="card card-pad"><h2>Business profile</h2>'+profile+'</section>'},
+    team:{title:"Team & access",about:"Invite employees and manage their roles and access.",body:team},
+    payments:{title:"Billing & payments",about:"Your Shop Revenue subscription and customer payment connection.",body:shopBillingSettings()+shopStripeSettings()},
+    documents:{title:"Estimates & documents",about:"The authorization terms your customers review and sign.",body:shopAuthorizationSettings()},
+    account:{title:"Account & security",about:"Sign-in verification, saved setup and signing out.",body:'<section class="card card-pad"><h2>Your account</h2><p class="sub">Signed in as '+esc(staff(data.actor).name)+'.</p><div class="stack"><a class="btn" href="/verify?settings=1&next=%2Fautomotive%3Fview%3Dsettings%26section%3Daccount">Sign-in security</a>'+(role()==="owner"?'<a class="btn" href="/start">Review business setup</a>':'')+'<form action="/auth/sign-out" method="post"><button class="btn" type="submit">Sign out</button></form></div></section>'}
+  };
+  if(role()!=="owner"){delete sections.payments;delete sections.documents;}
+  const section=new URLSearchParams(window.location.search).get("section");
+  if(section&&Object.hasOwn(sections,section))return pageHead(sections[section].title,sections[section].about,'<a class="btn" href="/automotive?view=settings">All settings</a>')+'<div class="stack">'+sections[section].body+'</div>';
+  return pageHead("Settings","Choose a category to find the setting you need.")+'<div class="settings-category-grid">'+Object.entries(sections).map(([key,item])=>'<a class="card card-pad settings-category" href="/automotive?view=settings&section='+key+'"><h2>'+esc(item.title)+'</h2><p class="sub">'+esc(item.about)+'</p><span class="linkish">Open category</span></a>').join("")+'</div>';
 };
 const originalRenderModal = renderModal;
 renderModal = function(){
@@ -1140,7 +1149,7 @@ saveStaff=async function(form,id){
   try {
     if(id)await liveWrite("team.change",{membershipId:id,role:String(f.role)});
     else await liveWrite("team.invite",{name:String(f.name || ""),email:String(f.email || ""),phone:String(f.phone || ""),role:String(f.role)==="advisor"?"staff":String(f.role)});
-    window.location.assign("/automotive?view=settings");
+    window.location.assign("/automotive?view=settings&section=team");
   }catch(e){alert(e.message || "Team change was not saved.");}
 };
 const removeShopMember=async(id)=>{
@@ -1154,7 +1163,7 @@ saveBusiness=async function(form){
     addressLine1:String(f.addressLine1 || ""),city:String(f.city || ""),region:String(f.region || ""),postalCode:String(f.postalCode || ""),
     timezone:String(f.timezone || "America/Chicago"),taxPercent:Number(f.taxPercent),
     laborSellRate:Number(f.laborSellRate),laborCostRate:Number(f.laborCostRate),taxConfirmed:!!f.taxConfirmed});
-    window.location.assign("/automotive?view=settings&saved=business");
+    window.location.assign("/automotive?view=settings&section=business&saved=business");
   }catch(e){alert(e.message || "Business settings were not saved.");}
 };
 
@@ -1363,5 +1372,188 @@ if(initialView.has("tab") && ui.selectedRo) {
     if(role()==="owner" && ["diagnosis","media"].includes(tab))
       ui.technicianMode=true;
   }
+}
+
+// First-use guidance keeps the approved shell and all server-side permissions.
+let checkInDraft = null;
+const beforeFirstUseOpenModal = openModal;
+const beforeFirstUseCloseModal = closeModal;
+const beforeFirstUseRenderModal = renderModal;
+const soloOwner = () => role() === "owner" && !data.staff.some(s => s.id !== data.actor && s.active);
+openModal = function(type, extra) {
+  if (["customer", "vehicle"].includes(type) && ui.modal?.type === "checkin") {
+    const form = document.querySelector(".modal form");
+    checkInDraft = { modal: {...ui.modal}, fields: form ? formData(form) : {} };
+  }
+  beforeFirstUseOpenModal(type, extra);
+};
+function restoreCheckIn(fields, modal) {
+  ui.modal = modal;
+  render();
+  const form = document.querySelector(".modal form");
+  if (form) Object.entries(fields).forEach(([key, value]) => {
+    const control = form.elements.namedItem(key);
+    if (control && "value" in control) control.value = String(value);
+  });
+}
+function returnToCheckIn(kind, record) {
+  if (!checkInDraft) return false;
+  const draft = checkInDraft;
+  checkInDraft = null;
+  if (kind === "customer") {
+    data.customers.push(record);
+    draft.fields.customer = record.id;
+    draft.fields.vehicle = "";
+  } else {
+    data.vehicles.push(record);
+    draft.fields.customer = record.customer;
+    draft.fields.vehicle = record.id;
+  }
+  draft.modal.customerId = draft.fields.customer;
+  draft.modal.vehicleId = draft.fields.vehicle;
+  restoreCheckIn(draft.fields, draft.modal);
+  return true;
+}
+closeModal = function() {
+  if (checkInDraft && ["customer", "vehicle"].includes(ui.modal?.type)) {
+    const draft = checkInDraft;
+    checkInDraft = null;
+    restoreCheckIn(draft.fields, draft.modal);
+    return;
+  }
+  checkInDraft = null;
+  beforeFirstUseCloseModal();
+};
+renderModal = function() {
+  const m = ui.modal;
+  if (m?.type === "checkin") {
+    const appointment = data.appointments.find(a => a.id === m.appointmentId);
+    if (appointment?.ro) return beforeFirstUseRenderModal();
+    const c = m.customerId || appointment?.customer || data.customers[0]?.id || "";
+    return modalWrap("New repair order — check-in",
+      '<p class="notice">'+(soloOwner() ? 'Working solo? You are selected as both advisor and technician. You can complete every step with this login.' : 'Choose the customer and vehicle, describe the visit, then assign the work.')+'</p>'+
+      '<form class="formgrid" onsubmit="event.preventDefault();createRo(this)">'+
+      '<input type="hidden" name="appointment" value="'+esc(m.appointmentId||"")+'">'+
+      '<label class="span">Customer<select name="customer" id="checkin-customer" onchange="changeCheckinCustomer(this.value)" required><option value="">Select customer</option>'+optionsCustomer(c)+'</select><button class="btn small" type="button" onclick="openModal(\'customer\')">+ Add a new customer</button></label>'+
+      '<label class="span">Vehicle<select name="vehicle" id="checkin-vehicle" required><option value="">Select vehicle</option>'+optionsVehicle(c,m.vehicleId||appointment?.vehicle)+'</select><button class="btn small" type="button" onclick="if(!this.form.elements.customer.value){alert(\'Choose or add a customer first.\');return;}openModal(\'vehicle\',{customerId:this.form.elements.customer.value})">+ Add a new vehicle</button></label>'+
+      '<label class="span">Customer concerns / reason for visit<textarea name="concern" required placeholder="What did the customer bring the vehicle in for?">'+esc(appointment?.purpose||"")+'</textarea></label>'+
+      '<label>Mileage in<input name="mileage" type="number" min="0" placeholder="Current odometer"></label>'+
+      '<label>Technician<select name="tech"><option value="">Assign later</option>'+optionsStaff(soloOwner()?data.actor:"",["technician","owner"])+'</select></label>'+
+      '<label>Service advisor<select name="advisor" '+(!manager()?'disabled':'')+'>'+optionsStaff(data.actor,["advisor","owner"])+'</select></label>'+
+      '<div class="span form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary">Create RO & assign work</button></div></form>',true);
+  }
+  if(m?.type === "archiveInspection") {
+    const r=roBy(m.id);
+    return modalWrap("Inspection report · "+r.num,'<p class="sub">Saved findings for '+esc(car(vehicle(r.vehicle)))+'</p>'+customerDiagnosisSummary(r.inspectionAssessment?.diagnosis)+
+      '<ul class="archive-checks">'+(r.inspectionItems||[]).filter(i=>i.status!=="unchecked").map(i=>'<li><b>'+esc(i.label)+'</b> · '+esc({good:"Passed",watch:"Monitor",fix:"Needs repair",na:"N/A"}[i.status]||i.status)+(i.note?'<p>'+esc(i.note)+'</p>':'')+'</li>').join("")+'</ul><button class="btn primary" onclick="closeModal()">Done</button>',true);
+  }
+  if(m?.type === "archiveInvoice") {
+    const r=roBy(m.id);
+    if(!r||techView())return "";
+    return modalWrap("Invoice #"+r.invoiceNumber,
+      '<p>'+esc(customer(r.customer).name)+' · '+esc(r.num)+'</p><h3>Billed work</h3><ul>'+(r.invoiceLines||[]).map(l=>'<li>'+esc(l.description)+' · '+money(l.totalCents/100)+'</li>').join("")+'</ul>'+
+      '<div class="metricrow"><span>Invoice total</span><b>'+money(r.invoiceTotalCents/100)+'</b></div><div class="metricrow"><span>Outstanding balance</span><b>'+money(r.invoiceBalanceCents/100)+'</b></div>'+
+      '<div class="form-actions"><button class="btn" onclick="window.print()">Print</button><button class="btn primary" onclick="closeModal()">Done</button></div>',true);
+  }
+  let html=beforeFirstUseRenderModal();
+  if(["customer","editCustomer"].includes(m?.type)) html=html.replace('name="phone" required','name="phone"').replace('name="email" type="email" required','name="email" type="email"').replace('Mobile phone<input','Mobile phone (optional)<input').replace('Email address<input','Email address (needed to email estimates)<input');
+  return html;
+};
+
+const beforeFirstUseRoAction=roAction;
+changeCheckinCustomer=function(id){
+  const form=document.querySelector(".modal form"),fields=form?formData(form):{};
+  fields.customer=id;fields.vehicle="";
+  restoreCheckIn(fields,{...ui.modal,customerId:id,vehicleId:""});
+};
+roAction=function(r) {
+  if(role()==="owner" && r.tech===data.actor && !techView() && ["inspection","repair"].includes(r.stage))
+    return [r.stage==="inspection"?"Diagnose & inspect vehicle":"Complete approved repairs",()=>{ui.technicianMode=true;goTab(r.stage==="inspection"?"diagnosis":"work");}];
+  return beforeFirstUseRoAction(r);
+};
+window.openRoNextStep=function(id){ const r=roBy(id); if(r)roAction(r)[1](); };
+const beforeFirstUseRoDetail=roDetail;
+roDetail=function(){
+  const r=roBy(ui.selectedRo);
+  const html=beforeFirstUseRoDetail();
+  return r?html.replace(/onclick="goTab\('[^']+'\);[^"]*"/,'onclick="openRoNextStep(\''+r.id+'\')"'):html;
+};
+roInspection=function(r) {
+  if(techView())return techInspectionWizard(r);
+  const items=(r.inspectionItems||[]).filter(i=>i.status!=="unchecked");
+  return '<div class="section-head"><h2>Inspection progress</h2>'+pill(items.length+'/40 recorded',r.stage==="inspection"?"blue":"green")+'</div>'+
+    '<p class="sub">'+(r.stage==="inspection"?'Diagnosis and the 40-point checklist are completed in the technician tools. This page shows their saved results.':'Inspection submitted. Price the findings from Price work, or review the recorded checks below.')+'</p>'+
+    (r.stage==="inspection"&&role()==="owner"?'<p class="notice">'+(r.tech===data.actor?'You are the assigned technician.':'The shop owner can also open the technician tools for this repair order.')+'</p><button class="btn primary" onclick="ui.technicianMode=true;goTab(\'diagnosis\')">Open diagnosis & inspection</button>':'')+
+    '<details class="card card-pad" style="margin-top:16px"><summary>Recorded inspection checks ('+items.length+')</summary><ul class="archive-checks">'+items.map(i=>'<li><b>'+esc(i.label)+'</b> · '+esc({good:"Passed",watch:"Monitor",fix:"Needs repair",na:"N/A"}[i.status]||i.status)+(i.note?'<p>'+esc(i.note)+'</p>':'')+'</li>').join("")+'</ul></details>';
+};
+
+roDocuments=function(r) {
+  if(techView())return '<p class="notice">Customer financial documents are available to the front office.</p>';
+  const versions=r.authorizationRecords||[];
+  const inspection=(r.inspectionItems||[]).some(i=>i.status!=="unchecked");
+  const row=(title,status,action)=>'<div class="item"><div class="item-main"><b>'+title+'</b><p class="secondarytext">'+status+'</p></div>'+action+'</div>';
+  return '<div class="section-head"><h2>All RO documents</h2></div><p class="sub">Inspection, estimates, signed decisions, invoice and payment receipts stay with this repair order.</p><div class="stack">'+
+    row("Inspection report",inspection?"Saved technician findings":"Available after the inspection starts",inspection?'<button class="btn" onclick="openModal(\'archiveInspection\',{id:\''+r.id+'\'})">View inspection report</button>':'')+
+    row("Customer estimate",r.lines.length?"Current work and recommendations":"Available after work is priced",r.lines.length?'<button class="btn" onclick="openCustomerPreview(\''+r.id+'\')">View estimate</button>':'')+
+    row("Invoice",r.invoiceId?'Invoice #'+esc(r.invoiceNumber):"Available after completed work is invoiced",r.invoiceId?'<button class="btn" onclick="openModal(\'archiveInvoice\',{id:\''+r.id+'\'})">View invoice</button>':'')+
+    row("Payment receipts",(r.paymentRows||[]).length?"Payments actually received":"Available after payment is recorded",(r.paymentRows||[]).length?'<button class="btn" onclick="openModal(\'receipt\',{id:\''+r.id+'\'})">View payment receipts</button>':'')+
+    '<section class="card card-pad"><h3>Estimate versions & signed decisions</h3>'+versions.map(v=>row('Estimate v'+Number(v.version),v.signed?'Signed by '+esc(v.signedBy||"Customer")+' · '+esc(v.signedAt||""):v.revoked?"Previous link revoked":"Awaiting customer signature",v.signed?'<a class="btn" href="/app/estimates/'+encodeURIComponent(v.id)+'/authorization.pdf">Download signed PDF</a>':'')).join("")+(versions.length?'':'<p class="sub">No estimate has been sent yet.</p>')+'</section></div>';
+};
+
+const beforeFirstUseDashboard=dashboard;
+dashboard=function(){
+  let html=beforeFirstUseDashboard();
+  if(role()!=="owner" || data.ros.length)return html;
+  const customerReady=data.customers.length>0, vehicleReady=data.vehicles.length>0;
+  const action=data.billingSetup?.blocked?'window.location.assign(\'/automotive?view=billing\')':!customerReady?'openModal(\'customer\')':!vehicleReady?'openModal(\'vehicle\',{customerId:\''+data.customers[0].id+'\'})':'openModal(\'checkin\')';
+  const label=data.billingSetup?.blocked?"Start your free trial":!customerReady?"Add your first customer":!vehicleReady?"Add the customer’s vehicle":"Create your first repair order";
+  html=html.replace('class="btn primary" onclick="openModal(\'checkin\')"','class="btn" onclick="openModal(\'checkin\')"').replace('All caught up.','Your repair orders will appear here after check-in.');
+  return '<section class="card card-pad getting-started"><h2>Start with your first customer</h2><p class="sub">Add a customer, add their vehicle, then open a repair order. You can invite employees and connect online payments later.</p><ol><li>'+(customerReady?'Customer saved':'Add customer details')+'</li><li>'+(vehicleReady?'Vehicle saved':'Add their vehicle')+'</li><li>Create a repair order for the visit</li></ol><button class="btn primary" onclick="'+action+'">'+label+'</button></section>'+html;
+};
+
+const beforeFirstUseChangePage=changePage;
+changePage=function(page){
+  if(page==="reports"&&role()==="owner"){window.location.assign("/automotive?view=reports");return;}
+  if(page==="settings"){window.location.assign("/automotive?view=settings");return;}
+  beforeFirstUseChangePage(page);
+};
+reports=function(){
+  const r=data.report;
+  if(role()!=="owner")return pageHead("Reports","Financial reports are available to the shop owner.");
+  if(!r)return pageHead("Reports","Choose a report to review your shop’s recorded activity.",'<a class="btn primary" href="/automotive?view=reports">Open reports</a>');
+  const info=r.choices.find(c=>c.key===r.key);
+  const options=r.choices.map(c=>'<option value="'+esc(c.key)+'" '+(c.key===r.key?'selected':'')+'>'+esc(c.title)+'</option>').join("");
+  const rangeOptions=[["month","This month"],["last-month","Last month"],["quarter","This quarter"],["last-quarter","Last quarter"],["year","This year"],["last-year","Last year"]].map(([key,label])=>'<option value="'+key+'" '+(r.preset===key?'selected':'')+'>'+label+'</option>').join("");
+  const cell=(value,column)=>value===null?'':column.money&&typeof value==='number'?money(value/100):esc(String(value));
+  const rows=r.rows.map(row=>'<tr>'+r.columns.map((column,i)=>'<td>'+cell(row[i],column)+'</td>').join("")+'</tr>').join("");
+  const csv=new URLSearchParams({report:r.key,from:r.range.from,to:r.range.to});
+  return pageHead("Reports","Review recorded sales, payments, costs and activity.")+
+    '<section class="card card-pad"><form class="report-filters" method="get" action="/automotive"><input type="hidden" name="view" value="reports"><label>Report<select name="report">'+options+'</select></label><label>Period<select name="range">'+rangeOptions+'</select></label><button class="btn primary">Show report</button></form>'+
+    '<details style="margin-top:16px"><summary>Choose specific dates</summary><form class="report-filters" method="get" action="/automotive"><input type="hidden" name="view" value="reports"><input type="hidden" name="report" value="'+esc(r.key)+'"><label>From<input type="date" name="from" value="'+esc(r.range.from)+'" required></label><label>To<input type="date" name="to" value="'+esc(r.range.to)+'" required></label><button class="btn">Use these dates</button></form></details></section>'+
+    '<section class="card card-pad" style="margin-top:16px"><h2>'+esc(info.title)+'</h2><p class="sub">'+esc(info.about)+'</p><p>'+esc(r.range.from)+' to '+esc(r.range.to)+'</p><div class="table-wrap"><table class="data-table"><thead><tr>'+r.columns.map(c=>'<th>'+esc(c.label)+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody>'+(r.totals?'<tfoot><tr>'+r.columns.map((c,i)=>'<td><b>'+cell(r.totals[i],c)+'</b></td>').join("")+'</tr></tfoot>':'')+'</table></div>'+(r.rows.length?'':'<p class="notice">No records in this period. Choose another period or return after your first completed job.</p>')+'<a class="btn" href="/app/money/reports/csv?'+esc(csv.toString())+'">Download CSV</a></section>';
+};
+
+const beforeFirstUseContent=content;
+content=function(){
+  const body=beforeFirstUseContent();
+  const setup=data.onboarding&&["settings","billing","payments","authorization"].includes(ui.page)?'<div class="notice setup-return"><b>Your business setup is saved.</b><p>You can return to the same setup step when you finish here.</p><a class="btn" href="/start">Back to business setup</a></div>':'';
+  return setup+body;
+};
+const beforeFirstUseAuthorization=shopAuthorizationPage;
+shopAuthorizationPage=function(){
+  return beforeFirstUseAuthorization().replace('<form class="authorization-settings-form"','<div class="notice"><h3>Use the authorization text your shop already uses</h3><p>Copy the customer approval wording from your current estimate or paper repair order into the box below. Review it before enabling it. Customers will see this exact wording before signing.</p><p>You only set this up once. Your current repair order is saved while you do this.</p></div><form class="authorization-settings-form"');
+};
+const beforeFirstUseInvoice=roInvoice;
+roInvoice=function(r){
+  if(!r.invoiceId&&r.stage!=="invoice")return '<h2>Invoice</h2><p class="notice">The invoice becomes available after the customer authorizes work and the technician completes the approved repairs and quality check.</p>';
+  return beforeFirstUseInvoice(r);
+};
+const beforeFirstUsePayment=roPayment;
+roPayment=function(r){
+  if(!r.invoiceId)return '<h2>Payment & receipt</h2><p class="notice">No invoice has been issued yet. Payment and receipt tools appear here after completed work is invoiced.</p>';
+  return beforeFirstUsePayment(r);
+};
+if(initialView.get("newCustomer")==="1" && role()!=="technician"){
+  ui.page="customers";ui.selectedCustomer=null;ui.selectedVehicle=null;ui.modal={type:"customer"};
 }
 

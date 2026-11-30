@@ -212,7 +212,13 @@ test("owner uses the visible controls from appointment through customer signatur
   await expect(page.locator(".estimate-work-card")).toContainText(
     "Replace front brake rotors",
   );
-  await tab("Review & send");
+  await page
+    .locator(".workflow")
+    .getByRole("button", { name: /Review & send estimate/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Customer estimate", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("What we found", { exact: true })).toBeVisible();
   await expect(page.getByText(/\{"confirmed":/)).toHaveCount(0);
   const estimateAt = Date.now();
@@ -357,5 +363,22 @@ test("owner uses the visible controls from appointment through customer signatur
     .getByRole("button", { name: "View actual payment receipts", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText("cash");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await tab("Documents");
+  await expect(
+    page.getByRole("heading", { name: "All RO documents", exact: true }),
+  ).toBeVisible();
+  for (const name of [
+    "View inspection report",
+    "View estimate",
+    "View invoice",
+    "View payment receipts",
+  ])
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View invoice", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Replace front brake rotors",
+  );
+  await expect(page.getByRole("dialog")).toContainText("Outstanding balance");
   expect(errors).toEqual([]);
 });

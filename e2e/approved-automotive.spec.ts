@@ -19,6 +19,15 @@ test("Automotive Settings signs out with a POST and old links recover without do
   page.on("download", (file) => downloads.push(file.suggestedFilename()));
   await signInAutomotive(page);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("link")
+    .filter({
+      has: page.getByRole("heading", {
+        name: "Account & security",
+        exact: true,
+      }),
+    })
+    .click();
   const signOut = page.getByRole("button", { name: "Sign out", exact: true });
   await expect(signOut).toBeVisible();
   const signOutBox = await signOut.boundingBox();
@@ -614,39 +623,34 @@ test("owner completes inspected RO through actual customer signature, repairs, i
   await expect(page.getByText("Vehicle released. RO closed.")).toBeVisible();
 });
 
-test("owner manages team and business details inside the unified Automotive settings", async ({
+test("owner opens categorized settings without a mixed list of forms", async ({
   page,
 }) => {
   await signInAutomotive(page);
   await page.goto("/automotive?view=settings");
+  await expect(page.locator(".settings-category")).toHaveCount(5);
   await expect(
-    page.getByRole("heading", { name: "Team & permissions" }),
+    page.getByRole("textbox", { name: "Business legal name", exact: true }),
+  ).toHaveCount(0);
+  await page.locator('.settings-category[href$="section=team"]').click();
+  await expect(
+    page.getByRole("heading", { name: "Team & permissions", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Business profile" }),
-  ).toBeVisible();
+    page.getByRole("heading", { name: "Business profile", exact: true }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "+ Invite employee" }).click();
   await expect(page.locator('.modal input[name="email"]')).toBeVisible();
-  await expect(page).toHaveURL(/automotive[?]view=settings/);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("link", { name: "All settings", exact: true }).click();
+  await expect(page.locator(".settings-category")).toHaveCount(5);
 });
 
-test("Automotive settings persists business details and provides a working Billing return path", async ({
+test("business settings save in their category and billing returns to the category menu", async ({
   page,
 }) => {
   await signInAutomotive(page);
-  await page.goto("/automotive?view=settings");
-  const billing = page.getByRole("region", { name: "Billing", exact: true });
-  await expect(billing).toBeVisible();
-  const billingLink = billing.getByRole("link", {
-    name: /free trial|billing/i,
-  });
-  await expect(billingLink).toHaveAttribute("href", "/automotive?view=billing");
-  const box = await billingLink.boundingBox();
-  expect(box!.height).toBeGreaterThanOrEqual(48);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(
-    page.viewportSize()!.width + 1,
-  );
-
+  await page.goto("/automotive?view=settings&section=business");
   const dba = page.getByRole("textbox", {
     name: "Doing business as",
     exact: true,
@@ -665,7 +669,6 @@ test("Automotive settings persists business details and provides a working Billi
   ).toBeVisible();
   await page.reload();
   await expect(dba).toHaveValue(savedName);
-  // Restore the shared fixture before testing navigation.
   await dba.fill(original);
   await Promise.all([
     page.waitForEvent("load"),
@@ -676,16 +679,25 @@ test("Automotive settings persists business details and provides a working Billi
   await expect(
     page.getByRole("status").filter({ hasText: "Business settings saved." }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "All settings", exact: true }).click();
+  await page.locator('.settings-category[href$="section=payments"]').click();
+  const billing = page.getByRole("region", { name: "Billing", exact: true });
+  await expect(billing).toBeVisible();
+  const billingLink = billing.getByRole("link", {
+    name: /free trial|billing/i,
+  });
+  await expect(billingLink).toHaveAttribute("href", "/automotive?view=billing");
+  const box = await billingLink.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(48);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(
+    page.viewportSize()!.width + 1,
+  );
   await billingLink.click();
   await expect(page).toHaveURL(/\/automotive\?view=billing$/);
-  await expect(
-    page.getByRole("heading", { name: "Billing", exact: true }),
-  ).toBeVisible();
   await page
     .getByRole("link", { name: "Back to settings", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/automotive\?view=settings$/);
-  await expect(billing).toBeVisible();
+  await expect(page.locator(".settings-category")).toHaveCount(5);
 });
 
 for (const lifetime of [false, true])
@@ -841,6 +853,7 @@ test("owner can find Stripe setup in current settings while staff cannot manage 
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
+  await page.locator('.settings-category[href$="section=payments"]').click();
   const payments = page.getByRole("region", { name: "Online payments" });
   await expect(payments).toBeVisible();
   await expect(payments).toContainText(
@@ -857,7 +870,7 @@ test("owner can find Stripe setup in current settings while staff cannot manage 
     exact: true,
   });
   await Promise.all([page.waitForEvent("load"), refresh.click()]);
-  await expect(page).toHaveURL(/automotive\?view=settings$/);
+  await expect(page).toHaveURL(/automotive\?view=settings&section=payments$/);
   await expect(
     payments.getByRole("button", { name: "Connect Stripe", exact: true }),
   ).toBeDisabled();
@@ -917,4 +930,97 @@ test("bookmarked Automotive RO list and check-in links open the unified workflow
   await expect(page.locator(".modal")).toContainText(
     "Detailed pricing happens only after inspection.",
   );
+});
+
+test("new RO keeps the visit details when adding a customer and vehicle", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  const marker = randomUUID().slice(0, 10);
+  await page
+    .getByRole("button", { name: "+ New repair order", exact: true })
+    .click();
+  let modal = page.getByRole("dialog");
+  await modal
+    .getByLabel("Customer concerns / reason for visit", { exact: true })
+    .fill("Oil service and check a vibration.");
+  await modal.getByLabel("Mileage in", { exact: true }).fill("71234");
+  await modal
+    .getByRole("button", { name: "+ Add a new customer", exact: true })
+    .click();
+  modal = page.getByRole("dialog");
+  await modal.locator('input[name="name"]').fill(`First use ${marker}`);
+  // Customer contact details are optional until an estimate needs to be emailed.
+  await modal
+    .getByRole("button", { name: "Create customer", exact: true })
+    .click();
+  modal = page.getByRole("dialog");
+  await expect(
+    modal.getByLabel("Customer concerns / reason for visit", { exact: true }),
+  ).toHaveValue("Oil service and check a vibration.");
+  await expect(modal.getByLabel("Mileage in", { exact: true })).toHaveValue(
+    "71234",
+  );
+  await expect(
+    modal.locator('select[name="customer"] option:checked'),
+  ).toHaveText(`First use ${marker}`);
+  await modal
+    .getByRole("button", { name: "+ Add a new vehicle", exact: true })
+    .click();
+  modal = page.getByRole("dialog");
+  await modal.getByLabel("Year", { exact: true }).fill("2020");
+  await modal.getByLabel("Make", { exact: true }).fill("Honda");
+  await modal.getByLabel("Model", { exact: true }).fill("Accord");
+  await modal
+    .getByRole("button", { name: "Save vehicle", exact: true })
+    .click();
+  modal = page.getByRole("dialog");
+  await expect(
+    modal.getByLabel("Customer concerns / reason for visit", { exact: true }),
+  ).toHaveValue("Oil service and check a vibration.");
+  await expect(
+    modal.locator('select[name="vehicle"] option:checked'),
+  ).toHaveText("2020 Honda Accord");
+  await modal
+    .getByRole("button", { name: "Create RO & assign work", exact: true })
+    .click();
+  await expect(page).toHaveURL(/automotive\?ro=[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "2020 Honda Accord", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".ro-header")).toContainText(
+    "Oil service and check a vibration.",
+  );
+});
+
+test("Automotive Reports opens real reports and exports the selected period", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  await page
+    .locator(".nav-item:visible, .screen-mobile-nav button:visible")
+    .filter({ hasText: "Reports" })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/automotive\?view=reports/);
+  await expect(
+    page.getByRole("heading", { name: "Payments received", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Report", { exact: true }).selectOption("sales");
+  await page.getByLabel("Period", { exact: true }).selectOption("year");
+  await page.getByRole("button", { name: "Show report", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Sales", exact: true }),
+  ).toBeVisible();
+  const href = await page
+    .getByRole("link", { name: "Download CSV", exact: true })
+    .getAttribute("href");
+  expect(href).toContain("report=sales");
+  const exportFile = await page.request.get(href!);
+  expect(exportFile.ok()).toBe(true);
+  expect(exportFile.headers()["content-type"]).toContain("text/csv");
+  await expect(
+    page.getByText("Owner-only financial reporting will be available here."),
+  ).toHaveCount(0);
 });

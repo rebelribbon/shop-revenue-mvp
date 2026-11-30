@@ -14,6 +14,7 @@ import { shopBillingAccess } from "@/domain/billing";
 import { daysUntil } from "@/lib/billing";
 import { listTasks } from "@/domain/tasks";
 import { RoHandoffNotifications } from "@/components/ro-handoff-notifications";
+import { readOnboarding } from "@/domain/onboarding";
 
 export default async function ShopLayout({
   children,
@@ -50,6 +51,18 @@ export default async function ShopLayout({
   );
   const auto = isAutomotive(b?.businessType ?? "automotive");
   const unified = process.env.AUTOMOTIVE_UNIFIED_DEFAULT !== "false";
+  if (
+    owner &&
+    path === "/app/settings/billing" &&
+    query.has("started") &&
+    s.actor.authSubject
+  ) {
+    const setup = await readOnboarding(s.actor.authSubject);
+    if (setup.version > 0 && !setup.completed)
+      redirect("/start?billing=returned");
+  }
+  if (auto && unified && path === "/app/customers/new")
+    redirect("/automotive?view=customers&newCustomer=1");
 
   // Redirect before returning any legacy sidebar, header or navigation.
   // Preserve bookmarked follow-up filters and Home Services routes.
