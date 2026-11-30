@@ -531,8 +531,23 @@ body.billing-view {
 }
 .settings-category .sub,
 .getting-started .sub {
+  color: #52647a;
   font-size: 16px;
   line-height: 1.5;
+}
+.settings-section {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.settings-section .formgrid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.settings-section label,
+.settings-section input,
+.settings-section select,
+.settings-section textarea {
+  font-size: 16px;
 }
 .setup-return,
 .getting-started {

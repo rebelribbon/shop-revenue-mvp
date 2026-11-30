@@ -566,9 +566,13 @@ test("owner completes inspected RO through actual customer signature, repairs, i
   checkpoint("authorization recorded; checking signed RO archive");
   await page.goto(`/automotive?ro=${ro.id}&tab=documents`);
   await expect(
-    page.getByRole("heading", { name: "Documents & authorization history" }),
+    page.getByRole("heading", { name: "All RO documents", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Signed authorization").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("link", { name: "Download signed PDF", exact: true })
+      .first(),
+  ).toBeVisible();
   checkpoint("signed RO archive verified; technician repairs");
   await page.goto(`/automotive?ro=${ro.id}&tab=work`);
   const approvedLines = (await page.evaluate(
