@@ -479,6 +479,12 @@ export async function POST(request: Request) {
           startsAt: value(payload.startsAt),
           reason: value(payload.reason),
           notes: value(payload.notes),
+          ...(id(payload.sourceRecoveryItemId)
+            ? { sourceRecoveryItemId: id(payload.sourceRecoveryItemId) }
+            : {}),
+          ...(id(payload.sourceContactActivityId)
+            ? { sourceContactActivityId: id(payload.sourceContactActivityId) }
+            : {}),
         });
         break;
       case "customer.assign":

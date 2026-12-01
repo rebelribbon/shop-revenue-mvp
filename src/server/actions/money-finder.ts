@@ -2,6 +2,8 @@
 import { z } from "zod";
 import { callTaskOutcomes } from "@/lib/correspondence";
 import { defineShopAction } from "./define";
+import { getBusinessProfile } from "@/domain/business-profile";
+import { isAutomotive } from "@/lib/business-types";
 import {
   addRecommendation,
   startRecoveryWork,
@@ -115,6 +117,23 @@ export const startRecoveryWorkAction = defineShopAction({
     subjectId: z.uuid(),
     destination: z.enum(["job", "appointment"]),
   }),
-  run: ({ tx, meta }, input) => startRecoveryWork(tx, meta, input),
+  run: async ({ tx, meta }, input) => {
+    const result = await startRecoveryWork(tx, meta, input);
+    const profile = await getBusinessProfile(tx);
+    if (
+      isAutomotive(profile.businessType) &&
+      process.env.AUTOMOTIVE_UNIFIED_DEFAULT !== "false"
+    ) {
+      const params = new URL(result.redirectTo, "https://workspace.invalid")
+        .searchParams;
+      if (input.destination === "job") params.set("new", "1");
+      else {
+        params.set("view", "appointments");
+        params.set("newAppointment", "1");
+      }
+      return { ...result, redirectTo: `/automotive?${params}` };
+    }
+    return result;
+  },
   persist: (r) => r,
 });

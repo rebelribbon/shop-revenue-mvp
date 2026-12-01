@@ -57,8 +57,8 @@ createRo = async (form) => {
       customerId:String(f.customer), vehicleId:String(f.vehicle),
       mileageIn:f.mileage || null, concerns:String(f.concern || ""),
       technicianUserId:String(f.tech || ""), sourceAppointmentId:String(f.appointment || ""),
-      sourceRecoveryItemId:appointment?.sourceRecoveryItemId || undefined,
-      sourceContactActivityId:appointment?.sourceContactActivityId || undefined
+      sourceRecoveryItemId:String(f.sourceRecoveryItemId||appointment?.sourceRecoveryItemId||"") || undefined,
+      sourceContactActivityId:String(f.sourceContactActivityId||appointment?.sourceContactActivityId||"") || undefined
     });
     if (data.manager && f.advisor && String(f.advisor)!==data.actor) {
       const result = await liveWrite("ro.assign-advisor", {jobId:made.id,userId:String(f.advisor)});
@@ -87,7 +87,9 @@ saveAppointment = async(form,id) => {
     }else{
       await liveWrite("appointment.create",{
         customerId:String(f.customer||""),vehicleId:String(f.vehicle||""),
-        startsAt:when,reason:String(f.purpose||""),notes:""
+        startsAt:when,reason:String(f.purpose||""),notes:"",
+        sourceRecoveryItemId:String(f.sourceRecoveryItemId||"")||undefined,
+        sourceContactActivityId:String(f.sourceContactActivityId||"")||undefined
       });
     }
     window.location.assign("/automotive?view=appointments");
@@ -1359,8 +1361,14 @@ if(initialView.get("new")==="1" && role()!=="technician"){
     type:"checkin",
     customerId:initialView.get("customerId")||"",
     vehicleId:initialView.get("vehicleId")||"",
-    appointmentId:initialView.get("sourceAppointmentId")||""
+    appointmentId:initialView.get("sourceAppointmentId")||"",
+    sourceRecoveryItemId:initialView.get("sourceRecoveryItemId")||"",
+    sourceContactActivityId:initialView.get("sourceContactActivityId")||""
   };
+}
+if(initialView.get("newAppointment")==="1" && role()!=="technician"){
+  ui.page="appointments";
+  ui.modal={type:"appointment",customerId:initialView.get("customerId")||"",vehicleId:initialView.get("vehicleId")||"",sourceRecoveryItemId:initialView.get("sourceRecoveryItemId")||"",sourceContactActivityId:initialView.get("sourceContactActivityId")||""};
 }
 if(initialView.has("tab") && ui.selectedRo) {
   const tab = initialView.get("tab");
@@ -1434,6 +1442,7 @@ renderModal = function() {
       '<p class="notice">'+(soloOwner() ? 'Working solo? You are selected as both advisor and technician. You can complete every step with this login.' : 'Choose the customer and vehicle, describe the visit, then assign the work.')+' Detailed pricing happens only after inspection.</p>'+
       '<form class="formgrid" onsubmit="event.preventDefault();createRo(this)">'+
       '<input type="hidden" name="appointment" value="'+esc(m.appointmentId||"")+'">'+
+      '<input type="hidden" name="sourceRecoveryItemId" value="'+esc(m.sourceRecoveryItemId||"")+'"><input type="hidden" name="sourceContactActivityId" value="'+esc(m.sourceContactActivityId||"")+'">'+
       '<label class="span">Customer<select name="customer" id="checkin-customer" onchange="changeCheckinCustomer(this.value)" required><option value="">Select customer</option>'+optionsCustomer(c)+'</select><button class="btn small" type="button" onclick="openModal(\'customer\')">+ Add a new customer</button></label>'+
       '<label class="span">Vehicle<select name="vehicle" id="checkin-vehicle" required><option value="">Select vehicle</option>'+optionsVehicle(c,m.vehicleId||appointment?.vehicle)+'</select><button class="btn small" type="button" onclick="if(!this.form.elements.customer.value){alert(\'Choose or add a customer first.\');return;}openModal(\'vehicle\',{customerId:this.form.elements.customer.value})">+ Add a new vehicle</button></label>'+
       '<label class="span">Customer concerns / reason for visit<textarea name="concern" required placeholder="What did the customer bring the vehicle in for?">'+esc(appointment?.purpose||"")+'</textarea></label>'+
@@ -1456,6 +1465,10 @@ renderModal = function() {
       '<div class="form-actions"><button class="btn" onclick="window.print()">Print</button><button class="btn primary" onclick="closeModal()">Done</button></div>',true);
   }
   let html=beforeFirstUseRenderModal();
+  if(m?.type==="appointment"&&!m.id){
+    html=html.replace('class="formgrid">','class="formgrid"><input type="hidden" name="sourceRecoveryItemId" value="'+esc(m.sourceRecoveryItemId||"")+'"><input type="hidden" name="sourceContactActivityId" value="'+esc(m.sourceContactActivityId||"")+'">');
+    if(m.vehicleId)html=html.replace(/(<select name="vehicle" id="appt-vehicle">)[\s\S]*?(<\/select>)/,(_,start,end)=>start+optionsVehicle(m.customerId,m.vehicleId)+end);
+  }
   if(["customer","editCustomer"].includes(m?.type)) html=html.replace('name="phone" required','name="phone"').replace('name="email" type="email" required','name="email" type="email"').replace('Mobile phone<input','Mobile phone (optional)<input').replace('Email address<input','Email address (needed to email estimates)<input');
   return html;
 };
