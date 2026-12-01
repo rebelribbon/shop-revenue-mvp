@@ -1033,3 +1033,56 @@ test("Automotive Reports opens real reports and exports the selected period", as
     page.getByText("Owner-only financial reporting will be available here."),
   ).toHaveCount(0);
 });
+
+test("Automotive owners reach money tools and return to the approved workspace", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await signInAutomotive(page);
+  await expect(
+    page.getByRole("region", { name: "Money tools", exact: true }),
+  ).toBeVisible();
+  await page.goto("/automotive?view=reports");
+  await page.getByRole("link", { name: "Money Finder", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/opportunities/);
+  await expect(
+    page.getByRole("heading", { name: "Money Finder", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".workspace-shell")).toHaveClass(
+    /automotive-native/,
+  );
+  await page
+    .getByRole("navigation", { name: "Money pages", exact: true })
+    .getByRole("link", { name: "Overview", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Money", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Customers owe you", { exact: false }).first(),
+  ).toBeVisible();
+  await auditUX(page);
+  const normalViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 844 });
+  await auditUX(page);
+  await page.screenshot({
+    path: `test-results/money-automotive-${info.project.name}.png`,
+    fullPage: true,
+  });
+  await page.setViewportSize(normalViewport);
+  await page
+    .getByRole("navigation", { name: "Money pages", exact: true })
+    .getByRole("link", { name: "Won from follow-ups", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Follow-up sales", exact: true }),
+  ).toBeVisible();
+  await page
+    .locator(".workspace-nav:visible, .shop-mobile-nav:visible")
+    .getByRole("link", { name: "Reports", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/automotive\?view=reports/);
+  await expect(page.locator("#app .app")).toBeVisible();
+  expect(errors).toEqual([]);
+});

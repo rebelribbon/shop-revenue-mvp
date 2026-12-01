@@ -601,3 +601,15 @@ body.billing-view {
     font-size: 16px;
   }
 }
+.owner-money-tools,
+.approval-setup-notice {
+  margin-block: 16px;
+}
+.owner-money-tools .btnrow {
+  margin-top: 16px;
+}
+.owner-money-tools .btn,
+.approval-setup-notice .btn {
+  min-height: 48px;
+  font-size: 16px;
+}

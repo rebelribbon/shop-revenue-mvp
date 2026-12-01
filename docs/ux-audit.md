@@ -202,3 +202,21 @@ signed authorization versions and actual payment receipts inside the RO. Reports
 uses the existing owner-only report calculations and CSV export with period/date
 filters. No payment is simulated, no customer signature is substituted, and no
 billing, assignment, tax-confirmation or tenant boundary is relaxed.
+
+## December 1 review: first estimate and money tools
+
+Automotive Home and Reports expose Money Finder, Money & expenses, and recovered
+revenue. Existing financial pages share the Automotive palette and return links
+to the approved workspace; Money includes parts/stock and register access. Owner
+financial guards, staff assignment limits, and the payment ledger are unchanged.
+
+Operating preferences offers editable approval wording with an unchecked owner
+confirmation. Saving without confirmation leaves existing terms unchanged.
+Confirmed wording uses the existing immutable shop-term versions. Setup summaries
+and the Automotive dashboard show any remaining approval setup before first Send.
+
+The Automotive calendar, appointments, history, and billing dates use the saved
+shop timezone. Today and the initial calendar month are computed on the server
+from the same local date. Report dates are formatted as calendar dates. Regression
+coverage includes UTC midnight, daylight saving, custom wording saved during setup,
+and reaching money tools and returning to the approved workspace at phone sizes.

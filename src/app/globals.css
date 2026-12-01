@@ -952,6 +952,31 @@ details {
 }
 
 /* A stable workspace frame keeps navigation and lookup in the same place. */
+.automotive-native {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --text: #17253b;
+  --muted: #52647a;
+  --accent: #2163ec;
+  --accent-text: #ffffff;
+  --accent-hover: #1b52c7;
+  --hover: #ebf2ff;
+  --ink: #101d30;
+  --ink-raised: #22334d;
+  --ink-text: #c7d0df;
+  --line: #a9b4bf;
+  --danger: #b42318;
+  --ok: #067647;
+  --warn-bg: #fff4d6;
+  --warn-text: #6b4a00;
+  color-scheme: light;
+  background: var(--bg);
+  color: var(--text);
+}
+.automotive-native .workspace-brand-mark {
+  background: var(--accent);
+}
+
 .workspace-shell {
   flex: 1;
   min-height: 0;

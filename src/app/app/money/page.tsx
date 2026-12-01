@@ -6,6 +6,8 @@ import { getOwnerMoney, expenseCategories } from "@/domain/owner-money";
 import { formatMoney } from "@/components/estimate-document";
 import { MoneyNavigation } from "@/components/money-navigation";
 import { ActionForm } from "@/components/action-form";
+import { getBusinessProfile } from "@/domain/business-profile";
+import { isAutomotive } from "@/lib/business-types";
 import {
   addExpenseAction,
   reverseExpenseAction,
@@ -31,14 +33,19 @@ export default async function MoneyPage({
 }) {
   const s = await requireOwnerView("/app/money"),
     p = await searchParams;
-  const m = await withTenant(s.businessId, s.actor, (tx) =>
-    getOwnerMoney(tx, p.month),
+  const [m, profile] = await withTenant(s.businessId, s.actor, (tx) =>
+    Promise.all([getOwnerMoney(tx, p.month), getBusinessProfile(tx)]),
   );
+  const automotive = isAutomotive(profile?.businessType ?? "automotive");
   const readOnly = s.actor.type === "support";
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
       <h1>Money</h1>
       <MoneyNavigation current="overview" />
+      <p className="money-actions">
+        <Link href="/app/parts">Parts & stock</Link>
+        <Link href="/app/money/register">Close the register</Link>
+      </p>
       {!readOnly && p.new !== "1" && (
         <Link
           href={`/app/money?month=${m.month}&new=1#expense-form`}
@@ -81,7 +88,7 @@ export default async function MoneyPage({
           </div>
         </dl>
         <p className="money-sheet-side">
-          <Link href="/app/invoices">
+          <Link href={automotive ? "/automotive?view=jobs" : "/app/invoices"}>
             <span>Customers owe you&nbsp;</span>
             <strong>{formatMoney(m.owedCents)}</strong>
           </Link>
@@ -144,7 +151,13 @@ export default async function MoneyPage({
             ).values(),
           ].map((i) => (
             <p key={i.invoiceId}>
-              <Link href={`/app/jobs?job=${i.jobId}`}>
+              <Link
+                href={
+                  automotive
+                    ? `/automotive?ro=${i.jobId}`
+                    : `/app/jobs?job=${i.jobId}`
+                }
+              >
                 {i.title}: view job and invoice history
               </Link>
             </p>

@@ -13,8 +13,8 @@ const contrast = (a: string, b: string) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 it("keeps all text palette combinations above 4.5:1 in both themes, including hover and status text", () => {
-  const blocks = css.match(/:root\s*\{[^}]+\}/g)!;
-  expect(blocks).toHaveLength(2);
+  const blocks = css.match(/(?:\:root|\.automotive-native)\s*\{[^}]+\}/g)!;
+  expect(blocks).toHaveLength(3);
   for (const block of blocks) {
     const tokens = Object.fromEntries(
       [...block.matchAll(/--([\w-]+):\s*(#[a-f\d]{6})/gi)].map((m) => [

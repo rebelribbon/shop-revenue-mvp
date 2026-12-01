@@ -43,12 +43,14 @@ const workPaths = ["/app/work", "/app/estimates", "/app/invoices"];
 export function WorkspaceNavigation({
   mobile = false,
   automotive = false,
+  unifiedAutomotive = false,
   canSeeMoney = true,
   technicianOnly = false,
   counts = {},
 }: {
   mobile?: boolean;
   automotive?: boolean;
+  unifiedAutomotive?: boolean;
   // Only the owner sees Reports.
   canSeeMoney?: boolean;
   // Technicians get Tasks and their own ROs, nothing else.
@@ -56,6 +58,14 @@ export function WorkspaceNavigation({
   counts?: Record<string, number>;
 }) {
   const path = usePathname();
+  const NavLink = unifiedAutomotive ? "a" : Link;
+  const automotiveViews: Record<string, string> = {
+    "/app/schedule": "appointments",
+    "/app/tasks": "tasks",
+    "/app/customers": "customers",
+    "/app/jobs": "jobs",
+    "/app/reports": "reports",
+  };
   return (
     <nav
       className={
@@ -74,9 +84,13 @@ export function WorkspaceNavigation({
         )
         .filter((item) => !mobile || item.phone)
         .map((item) => (
-          <Link
+          <NavLink
             key={item.href}
-            href={item.href}
+            href={
+              unifiedAutomotive
+                ? `/automotive?view=${automotiveViews[item.href]}`
+                : item.href
+            }
             aria-label={
               item.href === "/app/jobs" && automotive
                 ? "Repair orders"
@@ -92,6 +106,8 @@ export function WorkspaceNavigation({
                       path.startsWith("/app/opportunities")) ||
                     (item.href === "/app/reports" &&
                       (path.startsWith("/app/money/reports") ||
+                        path.startsWith("/app/money") ||
+                        path.startsWith("/app/parts") ||
                         path.startsWith("/app/revenue"))) ||
                     (item.href === "/app/jobs" &&
                       workPaths.some((p) => path.startsWith(p)))
@@ -116,7 +132,7 @@ export function WorkspaceNavigation({
                 {counts[item.href]}
               </span>
             )}
-          </Link>
+          </NavLink>
         ))}
     </nav>
   );

@@ -266,7 +266,13 @@ export function MoneyFinder({
             <div>
               <span className="pill">{categoryLabels[item.category]}</span>
               <h3>
-                <Link href={`/app/customers/${item.customerId}`}>
+                <Link
+                  href={
+                    auto
+                      ? `/automotive?customer=${item.customerId}`
+                      : `/app/customers/${item.customerId}`
+                  }
+                >
                   {item.customerName}
                 </Link>
               </h3>
@@ -279,7 +285,11 @@ export function MoneyFinder({
               )}
               {item.vehicleId && (
                 <Link
-                  href={`/app/customers/${item.customerId}/vehicles/${item.vehicleId}`}
+                  href={
+                    auto
+                      ? `/automotive?vehicle=${item.vehicleId}`
+                      : `/app/customers/${item.customerId}/vehicles/${item.vehicleId}`
+                  }
                 >
                   {item.vehicleLabel || "Vehicle"}
                 </Link>
@@ -328,10 +338,26 @@ export function MoneyFinder({
             )}
             {(item.category === "declined" ||
               item.category === "open_estimate") && (
-              <Link href="/app/estimates">Estimate history</Link>
+              <Link
+                href={
+                  auto
+                    ? `/automotive?customer=${item.customerId}`
+                    : "/app/estimates"
+                }
+              >
+                Estimate history
+              </Link>
             )}
             {item.category === "unpaid_invoice" && (
-              <Link href="/app/invoices">Invoice history</Link>
+              <Link
+                href={
+                  auto
+                    ? `/automotive?customer=${item.customerId}`
+                    : "/app/invoices"
+                }
+              >
+                Invoice history
+              </Link>
             )}
             {!readOnly &&
               item.status !== "dismissed" &&
