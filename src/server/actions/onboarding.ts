@@ -21,6 +21,7 @@ import { normalizePhone } from "@/lib/normalize";
 import { getRequestMeta } from "@/server/request";
 import { toActionError } from "./define";
 import type { AuthFormState } from "./auth";
+import { enableShopAuthorization } from "@/domain/shop-authorization";
 
 export async function advanceOnboarding(
   _: AuthFormState | null,
@@ -195,6 +196,12 @@ export async function advanceOnboarding(
             laborTaxableDefault: form.get("laborTaxableDefault") === "on",
             taxConfirmed: form.get("taxConfirmed") === "on",
           });
+          if (form.get("authorizationConfirmed") === "on") {
+            await enableShopAuthorization(tx, meta, {
+              body: String(form.get("authorizationBody") ?? ""),
+              confirmed: true,
+            });
+          }
         },
       );
     }

@@ -6,6 +6,7 @@ import type { OnboardingProgress } from "@/domain/onboarding";
 import { advanceOnboarding } from "@/server/actions/onboarding";
 import { useActionHydration } from "@/components/action-hydration";
 import { BillingButton } from "@/components/billing-button";
+import { STARTER_APPROVAL_WORDING } from "@/lib/shop-approval";
 const titles = [
   "Business type",
   "Business information",
@@ -19,12 +20,16 @@ export function ShopForm({
   step,
   billingReady,
   billingReturned = false,
+  approvalReady = false,
+  approvalBody,
   profile,
 }: {
   progress: OnboardingProgress;
   step: number;
   billingReady: boolean;
   billingReturned?: boolean;
+  approvalReady?: boolean;
+  approvalBody?: string | null;
   profile?: {
     taxRateBps: number;
     laborSellRateCents: number;
@@ -264,6 +269,41 @@ export function ShopForm({
                 />{" "}
                 Labor is taxable by default
               </label>
+              {approvalReady && (
+                <p className="notice ok">
+                  Customer approval wording is ready. Customers still approve or
+                  decline each repair and sign.
+                </p>
+              )}
+              <details open={!approvalReady}>
+                <summary>Customer approval wording</summary>
+                <p>
+                  Review this starting wording or replace it with your shop’s
+                  own terms. Customers see the saved wording before signing
+                  their estimate.
+                </p>
+                <label htmlFor="setup-approval">
+                  Wording customers will sign
+                </label>
+                <textarea
+                  id="setup-approval"
+                  name="authorizationBody"
+                  defaultValue={approvalBody || STARTER_APPROVAL_WORDING}
+                  minLength={20}
+                  maxLength={8000}
+                  rows={5}
+                />
+                <label>
+                  <input type="checkbox" name="authorizationConfirmed" /> I have
+                  reviewed this wording and approve its use for my business’s
+                  estimates.
+                </label>
+                <p className="muted">
+                  Checking this box enables the wording when you save. You can
+                  leave it unchecked and review it in Settings before sending
+                  your first estimate.
+                </p>
+              </details>
               <details>
                 <summary>Optional: hourly prices and internal costs</summary>
                 <p>

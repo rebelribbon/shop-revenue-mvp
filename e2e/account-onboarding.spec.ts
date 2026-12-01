@@ -300,6 +300,17 @@ test("new owner completes all six setup screens and resumes saved progress @bill
     .getByLabel("Labor selling rate ($/hour)", { exact: true })
     .fill("125");
   await page.getByLabel("Labor cost rate ($/hour)", { exact: true }).fill("40");
+  const approval = page.getByLabel("Wording customers will sign", {
+    exact: true,
+  });
+  if (!(await approval.isVisible()))
+    await page.getByText("Customer approval wording", { exact: true }).click();
+  const reviewedWording = `TEST ONLY: I approve only the repairs I select at the quoted prices. ${shopName}`;
+  await approval.fill(reviewedWording);
+  await expect(
+    page.getByLabel(/I have reviewed this wording/),
+  ).not.toBeChecked();
+  await page.getByLabel(/I have reviewed this wording/).check();
   await page
     .getByRole("button", { name: "Save and continue", exact: true })
     .click();
@@ -329,6 +340,20 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   await expect(
     page.getByRole("heading", { name: "Your business setup is saved" }),
   ).toBeVisible();
+  await expect(
+    page.getByText("Customer approval wording: ready", { exact: true }),
+  ).toBeVisible();
+  await page.goto("/automotive?view=authorization");
+  await expect(
+    page.getByLabel("Customer authorization terms", { exact: true }),
+  ).toHaveValue(reviewedWording);
+  await expect(
+    page.getByRole("heading", {
+      name: "Document sending is enabled",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.goto("/start");
   await expect(
     page.getByRole("link", { name: "Start your free trial", exact: true }),
   ).toBeVisible();

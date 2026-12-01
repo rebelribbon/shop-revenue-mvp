@@ -32,6 +32,7 @@ export default async function ShopLayout({
           legalName: business.legalName,
           dba: business.dba,
           businessType: business.businessType,
+          timezone: business.timezone,
         })
         .from(business)
         .where(eq(business.id, s.businessId));
@@ -92,11 +93,12 @@ export default async function ShopLayout({
             Viewing <strong>{s.supportSession.businessName}</strong> as support
             (read-only) until{" "}
             {s.supportSession.expiresAt.toLocaleTimeString("en-US", {
-              timeZone: "America/Chicago",
+              timeZone: b?.timezone ?? "America/Chicago",
               hour: "numeric",
               minute: "2-digit",
+              timeZoneName: "short",
             })}{" "}
-            CT.
+            .
           </span>
           <form action="/admin/view-as/end" method="post">
             <input type="hidden" name="sessionId" value={s.supportSession.id} />
@@ -104,16 +106,27 @@ export default async function ShopLayout({
           </form>
         </div>
       )}
-      <div className="workspace-shell">
+      <div
+        className={`workspace-shell${auto && unified ? " automotive-native" : ""}`}
+      >
         <aside className="workspace-sidebar">
-          <Link href="/app" className="workspace-brand">
+          <Link
+            href={auto && unified ? "/automotive" : "/app"}
+            className="workspace-brand"
+          >
             <span className="workspace-brand-mark" aria-hidden="true">
-              {(b?.dba || b?.legalName || "S").trim().charAt(0).toUpperCase()}
+              {auto && unified
+                ? "S"
+                : (b?.dba || b?.legalName || "S")
+                    .trim()
+                    .charAt(0)
+                    .toUpperCase()}
             </span>
             {b?.dba || b?.legalName}
           </Link>
           <WorkspaceNavigation
             automotive={isAutomotive(b?.businessType ?? "automotive")}
+            unifiedAutomotive={auto && unified}
             canSeeMoney={s.role === "owner"}
             technicianOnly={s.role === "technician"}
             counts={{ "/app/tasks": tasksDue }}
@@ -150,7 +163,7 @@ export default async function ShopLayout({
           {s.role !== "technician" && (
             <Link
               className="btn new-button"
-              href="/app/create"
+              href={auto && unified ? "/automotive?new=1" : "/app/create"}
               aria-label="New"
             >
               <span aria-hidden="true">+</span>
@@ -238,6 +251,7 @@ export default async function ShopLayout({
         <WorkspaceNavigation
           mobile
           automotive={isAutomotive(b?.businessType ?? "automotive")}
+          unifiedAutomotive={auto && unified}
           canSeeMoney={s.role === "owner"}
           technicianOnly={s.role === "technician"}
           counts={{ "/app/tasks": tasksDue }}

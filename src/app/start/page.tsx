@@ -10,6 +10,7 @@ import { getBusinessProfile } from "@/domain/business-profile";
 import { refreshShopSubscription, shopBillingAccess } from "@/domain/billing";
 import { withTenant } from "@/db/tenant";
 import { ShopForm } from "./shop-form";
+import { resolveAuthorizationPolicy } from "@/domain/shop-authorization";
 export default async function StartShop({ searchParams }: PageProps<"/start">) {
   const state = await getSessionState();
   if (state.kind === "anonymous") redirect("/sign-in?next=/start");
@@ -33,10 +34,19 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
       ? await withTenant(
           state.session.businessId,
           state.session.actor,
-          async (tx) => ({
-            profile: await getBusinessProfile(tx),
-            billing: await shopBillingAccess(tx),
-          }),
+          async (tx) => {
+            const profile = await getBusinessProfile(tx);
+            const approval = await resolveAuthorizationPolicy(
+              tx,
+              profile.jurisdictionCode,
+            );
+            return {
+              profile,
+              billing: await shopBillingAccess(tx),
+              approvalReady: !!approval,
+              approvalBody: approval?.body ?? null,
+            };
+          },
         )
       : null;
   const eligible =
@@ -64,6 +74,12 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
                 : "start your trial before adding customers"}
             </li>
             <li>Team and customer payments: available in Settings</li>
+            <li>
+              Customer approval wording:{" "}
+              {details?.approvalReady
+                ? "ready"
+                : "review before sending your first estimate"}
+            </li>
           </ul>
           <Link
             className="btn primary"
@@ -97,6 +113,8 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
           profile={details?.profile}
           billingReady={!!details && canMakeChanges(details.billing)}
           billingReturned={params.billing === "returned"}
+          approvalReady={details?.approvalReady ?? false}
+          approvalBody={details?.approvalBody}
         />
       ) : (
         <p>New business signup is being configured.</p>

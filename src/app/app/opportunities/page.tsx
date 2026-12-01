@@ -12,6 +12,8 @@ import {
 import { listRevenue } from "@/domain/revenue";
 import { RevenueSummary } from "@/components/revenue-summary";
 import { MoneyFinder } from "@/components/money-finder";
+import { MoneyNavigation } from "@/components/money-navigation";
+import { isAutomotive } from "@/lib/business-types";
 
 export default async function OpportunitiesPage({
   searchParams,
@@ -49,8 +51,17 @@ export default async function OpportunitiesPage({
   );
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
-      <h1>Tasks</h1>
-      <TasksNavigation current="all" />
+      <h1>
+        {isAutomotive(profile?.businessType ?? "automotive")
+          ? "Money Finder"
+          : "Tasks"}
+      </h1>
+      {isAutomotive(profile?.businessType ?? "automotive") &&
+      s.role === "owner" ? (
+        <MoneyNavigation current="followups" />
+      ) : (
+        <TasksNavigation current="all" />
+      )}
       <Link className="btn primary" data-page-primary href="#follow-up-list">
         View follow-up list
       </Link>

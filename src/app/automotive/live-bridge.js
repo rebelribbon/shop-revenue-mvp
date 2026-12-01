@@ -918,14 +918,14 @@ function shopAuthorizationPage(){
     '<section class="card card-pad"><h2>'+ (ready?"Document sending is enabled":"Enable document sending")+'</h2>'+
     '<p class="sub">Customers will still choose Approve or Decline for every repair and sign. Enabling these terms does not approve any customer work.</p>'+
     (new URLSearchParams(window.location.search).get("saved")==="1"?'<p class="notice good" role="status">Authorization terms saved. You can now send customer estimates.</p>':"")+
-    '<form class="authorization-settings-form" onsubmit="event.preventDefault();saveShopAuthorization(this)"><label for="authorization-body">Customer authorization terms</label><textarea id="authorization-body" name="body" minlength="20" maxlength="8000" rows="10" required placeholder="Enter the terms your shop wants customers to review and sign.">'+esc(data.authorizationPolicyBody||"")+'</textarea>'+
+    '<form class="authorization-settings-form" onsubmit="event.preventDefault();saveShopAuthorization(this)"><label for="authorization-body">Customer authorization terms</label><textarea id="authorization-body" name="body" minlength="20" maxlength="8000" rows="10" required placeholder="Enter the terms your shop wants customers to review and sign.">'+esc(data.authorizationPolicyBody||data.starterApprovalWording||"")+'</textarea>'+
     '<p class="sub">Use your shop’s own terms. Each sent estimate keeps the exact terms and version used at the time. Changing terms creates a new version.</p>'+
     (ready&&a.source==="shop"?'<p class="notice">Updated terms require resending unsigned estimates that used the previous version. Signed records are preserved.</p>':"")+
     '<label class="authorization-confirm"><input type="checkbox" name="confirmed" value="on" required><span>I have reviewed these terms and approve their use for this shop’s customer estimates.</span></label>'+
     '<p id="authorization-error" class="notice warn" role="alert" hidden></p><button class="btn primary full" type="submit" '+(!a.canAct?'disabled':'')+'>'+(ready?"Save and enable updated terms":"Enable document sending")+'</button></form></section></div>';
 }
 const billingDate = (value) => value ? new Date(value).toLocaleDateString("en-US", {
-  timeZone:"America/Chicago", month:"long", day:"numeric", year:"numeric"
+  timeZone:data.timezone, month:"long", day:"numeric", year:"numeric"
 }) : "";
 let billingBusy = false;
 window.manageShopBilling = async function(action, button){
@@ -1501,8 +1501,13 @@ roDocuments=function(r) {
 };
 
 const beforeFirstUseDashboard=dashboard;
+const ownerMoneyTools=()=>role()==="owner"?'<section class="card card-pad owner-money-tools" aria-label="Money tools"><h2>Money tools</h2><p class="sub">Find work to follow up, see what customers owe, and track the money received.</p><div class="btnrow"><a class="btn" href="/app/opportunities">Money Finder</a><a class="btn" href="/app/money">Money & expenses</a><a class="btn" href="/app/revenue">Recovered revenue</a></div></section>':"";
 dashboard=function(){
   let html=beforeFirstUseDashboard();
+  if(role()==="owner"){
+    html+=ownerMoneyTools();
+    if(!data.authorizationPolicyReady)html='<section class="notice approval-setup-notice"><h2>Before your first estimate</h2><p>Review and enable the wording customers sign when they approve work.</p><a class="btn" href="/automotive?view=authorization">Review approval wording</a></section>'+html;
+  }
   if(role()!=="owner" || data.ros.length)return html;
   const customerReady=data.customers.length>0, vehicleReady=data.vehicles.length>0;
   const action=data.billingSetup?.blocked?'window.location.assign(\'/automotive?view=billing\')':!customerReady?'openModal(\'customer\')':!vehicleReady?'openModal(\'vehicle\',{customerId:\''+data.customers[0].id+'\'})':'openModal(\'checkin\')';
@@ -1524,13 +1529,15 @@ reports=function(){
   const info=r.choices.find(c=>c.key===r.key);
   const options=r.choices.map(c=>'<option value="'+esc(c.key)+'" '+(c.key===r.key?'selected':'')+'>'+esc(c.title)+'</option>').join("");
   const rangeOptions=[["month","This month"],["last-month","Last month"],["quarter","This quarter"],["last-quarter","Last quarter"],["year","This year"],["last-year","Last year"]].map(([key,label])=>'<option value="'+key+'" '+(r.preset===key?'selected':'')+'>'+label+'</option>').join("");
-  const cell=(value,column)=>value===null?'':column.money&&typeof value==='number'?money(value/100):esc(String(value));
+  const niceDate=value=>new Date(value+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+  const cell=(value,column)=>value===null?'':column.money&&typeof value==='number'?money(value/100):typeof value==='number'?value.toLocaleString('en-US'):esc(/^\d{4}-\d{2}-\d{2}$/.test(String(value))?niceDate(value):String(value));
   const rows=r.rows.map(row=>'<tr>'+r.columns.map((column,i)=>'<td>'+cell(row[i],column)+'</td>').join("")+'</tr>').join("");
   const csv=new URLSearchParams({report:r.key,from:r.range.from,to:r.range.to});
   return pageHead("Reports","Review recorded sales, payments, costs and activity.")+
+    ownerMoneyTools()+
     '<section class="card card-pad"><form class="report-filters" method="get" action="/automotive"><input type="hidden" name="view" value="reports"><div class="report-field"><label for="report-kind">Report</label><select id="report-kind" name="report">'+options+'</select></div><div class="report-field"><label for="report-range">Period</label><select id="report-range" name="range">'+rangeOptions+'</select></div><button class="btn primary">Show report</button></form>'+
     '<details style="margin-top:16px"><summary>Choose specific dates</summary><form class="report-filters" method="get" action="/automotive"><input type="hidden" name="view" value="reports"><input type="hidden" name="report" value="'+esc(r.key)+'"><label>From<input type="date" name="from" value="'+esc(r.range.from)+'" required></label><label>To<input type="date" name="to" value="'+esc(r.range.to)+'" required></label><button class="btn">Use these dates</button></form></details></section>'+
-    '<section class="card card-pad" style="margin-top:16px"><h2>'+esc(info.title)+'</h2><p class="sub">'+esc(info.about)+'</p><p>'+esc(r.range.from)+' to '+esc(r.range.to)+'</p><div class="table-wrap"><table class="data-table"><thead><tr>'+r.columns.map(c=>'<th>'+esc(c.label)+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody>'+(r.totals?'<tfoot><tr>'+r.columns.map((c,i)=>'<td><b>'+cell(r.totals[i],c)+'</b></td>').join("")+'</tr></tfoot>':'')+'</table></div>'+(r.rows.length?'':'<p class="notice">No records in this period. Choose another period or return after your first completed job.</p>')+'<a class="btn" href="/app/money/reports/csv?'+esc(csv.toString())+'">Download CSV</a></section>';
+    '<section class="card card-pad" style="margin-top:16px"><h2>'+esc(info.title)+'</h2><p class="sub">'+esc(info.about)+'</p><p>'+esc(niceDate(r.range.from))+' to '+esc(niceDate(r.range.to))+'</p><div class="table-wrap"><table class="data-table"><thead><tr>'+r.columns.map(c=>'<th>'+esc(c.label)+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody>'+(r.totals?'<tfoot><tr>'+r.columns.map((c,i)=>'<td><b>'+cell(r.totals[i],c)+'</b></td>').join("")+'</tr></tfoot>':'')+'</table></div>'+(r.rows.length?'':'<p class="notice">No records in this period. Choose another period or return after your first completed job.</p>')+'<a class="btn" href="/app/money/reports/csv?'+esc(csv.toString())+'">Download CSV</a></section>';
 };
 
 const beforeFirstUseContent=content;
@@ -1544,7 +1551,7 @@ shopAuthorizationPage=function(){
   const id=new URLSearchParams(window.location.search).get("returnRo");
   let html=beforeFirstUseAuthorization();
   if(id&&data.ros.some(r=>r.id===id))html=html.replace('<a class="btn" href="/automotive?view=settings">Back to settings</a>','<a class="btn" href="/automotive?ro='+encodeURIComponent(id)+'&amp;tab=proposal">Back to estimate</a>');
-  return html.replace('<form class="authorization-settings-form"','<div class="notice"><h3>Use the authorization text your shop already uses</h3><p>Copy the customer approval wording from your current estimate or paper repair order into the box below. Review it before enabling it. Customers will see this exact wording before signing.</p><p>You only set this up once. Your current repair order is saved while you do this.</p></div><form class="authorization-settings-form"');
+  return html.replace('<form class="authorization-settings-form"','<div class="notice"><h3>Review your customer approval wording</h3><p>Review the starting wording below, or replace it with the terms your shop already uses. Nothing is enabled until you check the review box and save. Customers will see the saved wording before signing.</p><p>You only set this up once. Your current repair order is saved while you do this.</p></div><form class="authorization-settings-form"');
 };
 const beforeFirstUseInvoice=roInvoice;
 roInvoice=function(r){

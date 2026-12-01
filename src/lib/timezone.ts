@@ -19,6 +19,26 @@ export function localDateKey(date: Date, timeZone: string) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+export function localTimeKey(date: Date, timeZone: string) {
+  const p = partsFor(date, timeZone);
+  return `${p.hour}:${p.minute}`;
+}
+
+export function formatShopDateTime(
+  value: Date | string | null | undefined,
+  timeZone: string,
+) {
+  return value
+    ? new Date(value).toLocaleString("en-US", {
+        timeZone,
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+}
+
 export function addLocalDays(key: string, days: number) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!m) throw new AppError("VALIDATION", "Invalid local date.");

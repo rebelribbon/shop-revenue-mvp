@@ -36,35 +36,11 @@ import { stripeClient } from "@/lib/stripe";
 import { workspaceUnavailableResponse } from "@/lib/workspace-unavailable";
 import { readOnboarding } from "@/domain/onboarding";
 import { REPORTS, presetRange, runReport } from "@/domain/reports";
-import { localDateKey } from "@/lib/timezone";
+import { localDateKey, localTimeKey, formatShopDateTime } from "@/lib/timezone";
+import { STARTER_APPROVAL_WORDING } from "@/lib/shop-approval";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const localDay = (d: Date) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Chicago",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
-const localTime = (d: Date) =>
-  new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Chicago",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(d);
-const moneyDate = (d: Date | string | null | undefined) =>
-  d
-    ? new Date(d).toLocaleString("en-US", {
-        timeZone: "America/Chicago",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : null;
 
 function stageFor(
   stage: string,
@@ -128,6 +104,12 @@ async function renderWorkspace(request: Request) {
     async (tx) => {
       const profile = await getBusinessProfile(tx);
       if (!isAutomotive(profile?.businessType ?? "automotive")) return null;
+      const timezone = profile.timezone;
+      const today = localDateKey(new Date(), timezone);
+      const localDay = (date: Date) => localDateKey(date, timezone);
+      const localTime = (date: Date) => localTimeKey(date, timezone);
+      const moneyDate = (date: Date | string | null | undefined) =>
+        formatShopDateTime(date, timezone);
       const reportKey =
         REPORTS.find((entry) => entry.key === params.get("report"))?.key ??
         "payments";
@@ -789,11 +771,14 @@ async function renderWorkspace(request: Request) {
         actor: self,
         business: profile?.dba || profile?.legalName || "Automotive repair",
         businessType: "automotive",
+        timezone,
+        today,
         onboarding: setupInProgress ? { step: setup!.step } : null,
         report,
         isLive: true,
         authorizationPolicyReady: !!approvedAuthorization,
         authorizationPolicyBody: approvedAuthorization?.body ?? null,
+        starterApprovalWording: STARTER_APPROVAL_WORDING,
         authorizationSetup: {
           canAct: session.role === "owner" && session.actor.type === "user",
           version: approvedAuthorization?.version ?? null,
@@ -917,11 +902,15 @@ async function renderWorkspace(request: Request) {
 
   live = live.replace(
     "const DAY='2026-11-18';",
-    "const DAY=new Date().toISOString().slice(0,10);",
+    `const DAY=${serialize(result.today)};`,
   );
   live = live.replace(
     "calendarMonth:10,calendarYear:2026",
-    "calendarMonth:new Date().getMonth(),calendarYear:new Date().getFullYear()",
+    `calendarMonth:${Number(result.today.slice(5, 7)) - 1},calendarYear:${Number(result.today.slice(0, 4))}`,
+  );
+  live = live.replace(
+    "ui.calendarMonth=10;ui.calendarYear=2026;render()",
+    `ui.calendarMonth=${Number(result.today.slice(5, 7)) - 1};ui.calendarYear=${Number(result.today.slice(0, 4))};render()`,
   );
   const lastRender = live.lastIndexOf("save();render();");
   if (lastRender < 0)
