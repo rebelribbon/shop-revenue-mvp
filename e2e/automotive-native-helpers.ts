@@ -41,7 +41,8 @@ export async function createNativeRo(
   };
 }
 export async function openMyInspection(page: Page, id: string) {
-  await page.goto(`/app/jobs?job=${id}&mode=technician`);
+  // The owner is also the technician: the inspection opens on the RO itself.
+  await page.goto(`/app/jobs?job=${id}`);
   const possession = page.getByLabel("I have the vehicle", { exact: true });
   // isVisible() does not wait: let the pickup step or the checklist render.
   await expect(

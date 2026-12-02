@@ -181,7 +181,7 @@ test("owner uses native controls from appointment through explicit customer deci
   } finally {
     await customer.close();
   }
-  await page.goto(`/app/jobs?job=${jobId}&mode=technician`);
+  await page.goto(`/app/jobs?job=${jobId}`);
   const repairs = page.getByRole("region", {
     name: "Approved repairs",
     exact: true,

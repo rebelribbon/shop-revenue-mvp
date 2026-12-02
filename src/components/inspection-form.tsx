@@ -41,6 +41,7 @@ export function InspectionForm({
   completed = false,
   initialAssessment,
   automotive = true,
+  exitHref = "/app/tasks",
   mediaRequirements = { photos: false, videos: false },
 }: {
   jobId: string;
@@ -51,6 +52,8 @@ export function InspectionForm({
   readOnly: boolean;
   completed?: boolean;
   initialAssessment: InspectionAssessment;
+  // Where "Save and exit" goes.
+  exitHref?: string;
   automotive?: boolean;
   mediaRequirements?: { photos: boolean; videos: boolean };
 }) {
@@ -681,7 +684,7 @@ export function InspectionForm({
             className="btn secondary"
             disabled={!ready || pending}
             onClick={async () => {
-              if (await persist(false)) router.push("/app/tasks");
+              if (await persist(false)) router.push(exitHref);
             }}
           >
             Save and exit

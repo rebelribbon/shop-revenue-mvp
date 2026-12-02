@@ -89,6 +89,8 @@ export function RoStageSummary({
   technicianHref,
   invoiceAction,
   paymentHref,
+  stepWork,
+  technicianName,
 }: {
   inspectionComplete: boolean;
   hasEstimate: boolean;
@@ -105,6 +107,11 @@ export function RoStageSummary({
   invoiceAction?: ReactNode;
   // The open invoice, where payment is recorded.
   paymentHref?: string;
+  // The viewer is also the assigned technician: the inspection or repair
+  // work itself, shown in place instead of on a separate technician page.
+  stepWork?: ReactNode;
+  // Who the step is waiting on when someone else is the technician.
+  technicianName?: string;
   technicianHref?: string;
 }) {
   const waiting = !inspectionComplete && !hasEstimate;
@@ -120,7 +127,9 @@ export function RoStageSummary({
     waiting && !technicianAssigned
       ? "Assign a technician"
       : waiting
-        ? "Waiting for technician inspection"
+        ? stepWork
+          ? "Inspect the vehicle"
+          : `Waiting on ${technicianName ?? "the technician"} to inspect`
         : !hasEstimate
           ? hasPricedDraft
             ? "Review customer packet"
@@ -131,26 +140,41 @@ export function RoStageSummary({
     waiting && !technicianAssigned
       ? "Select one technician for the entire RO. The technician receives the inspection task."
       : waiting
-        ? "The technician records findings and evidence. The advisor will be notified once the inspection is submitted."
+        ? stepWork
+          ? "Pick up the vehicle, mark each item, then submit. You go straight to pricing next."
+          : "You'll get a task as soon as the inspection is submitted. Nothing to do here yet."
         : !hasEstimate
           ? hasPricedDraft
             ? "Pricing is saved. Review the documents and finalize the packet below."
             : "Build parts and labor, then review and send the proposal directly on the RO Overview."
           : (descriptions[stage ?? "draft"]?.detail ??
             "Review the customer proposal and response below on this RO.");
+  const repairStep = ["ready", "working"].includes(stage ?? "");
+  const shownTitle =
+    repairStep && hasEstimate
+      ? stepWork
+        ? "Do the approved repairs"
+        : `Waiting on ${technicianName ?? "the technician"} to finish repairs`
+      : title;
+  const shownDetail =
+    repairStep && hasEstimate
+      ? stepWork
+        ? "Mark each repair done, confirm the final check, then finish. The invoice is next."
+        : "You'll get a task when the work is finished and ready to invoice."
+      : detail;
   const nextHref =
     waiting && !technicianAssigned
       ? null
       : waiting
-        ? technicianHref
+        ? null
         : !hasEstimate
           ? hasPricedDraft
             ? (reviewHref ?? editHref)
             : editHref
           : ["awaiting", "declined", "draft"].includes(stage ?? "draft")
             ? (proposalHref ?? documentsHref)
-            : ["ready", "working"].includes(stage ?? "") && technicianHref
-              ? technicianHref
+            : ["ready", "working"].includes(stage ?? "")
+              ? null
               : ["payment", "attention"].includes(stage ?? "") && paymentHref
                 ? paymentHref
                 : ["ready", "working", "bill", "payment", "attention"].includes(
@@ -205,21 +229,28 @@ export function RoStageSummary({
         ))}
       </ol>
       <div className="ro-stage-next">
-        <h3>{title}</h3>
-        <p className="ro-stage-description">{detail}</p>
-        {stage === "bill" && invoiceAction
-          ? invoiceAction
-          : nextHref && (
-              <Link className="btn primary" href={nextHref}>
-                {nextLabel}
-              </Link>
-            )}
+        <h3>{shownTitle}</h3>
+        <p className="ro-stage-description">{shownDetail}</p>
+        {stepWork && (waiting || (repairStep && hasEstimate))
+          ? null
+          : stage === "bill" && invoiceAction
+            ? invoiceAction
+            : nextHref && (
+                <Link className="btn primary" href={nextHref}>
+                  {nextLabel}
+                </Link>
+              )}
         {hasEstimate && !nextHref && stage === "paid" && (
           <span className="muted ro-stage-complete">
             Service workflow complete
           </span>
         )}
       </div>
+      {stepWork && (waiting || (repairStep && hasEstimate)) && (
+        <div className="ro-stage-work" id="ro-stage-work">
+          {stepWork}
+        </div>
+      )}
     </section>
   );
 }
