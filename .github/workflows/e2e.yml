@@ -20,7 +20,7 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       PUBLIC_SIGNUP_ENABLED: "true"
       # Legacy navigation regressions run alongside the direct /automotive acceptance suite.
@@ -68,12 +68,16 @@ jobs:
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000/sign-in && break; sleep 2; done
       - run: timeout 180 pnpm exec playwright install chromium
       - name: Email verification and security method changes
+        id: acceptance_0
+        continue-on-error: true
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           REQUIRE_MFA=true PORT=3002 nohup pnpm start > mfa-web.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS -o /dev/null http://localhost:3002/sign-in && break; sleep 2; done
           E2E_MFA=true E2E_BASE_URL=http://localhost:3002 pnpm exec playwright test e2e/account-onboarding.spec.ts --grep '@mfa' --project=phone --output=test-results/account-mfa
       - name: New-owner setup and subscription gate (phone and desktop)
+        id: acceptance_1
+        continue-on-error: true
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           # Disposable placeholders enable billing enforcement; this test never
@@ -84,22 +88,28 @@ jobs:
             STRIPE_SUBSCRIPTION_LOOKUP_KEY=shop_revenue_monthly PORT=3004 \
             nohup pnpm start > onboarding-web.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3004/sign-in && break; sleep 2; done
-          E2E_BASE_URL=http://localhost:3004 pnpm exec playwright test e2e/account-onboarding.spec.ts --grep '@billing-setup' --max-failures=1 --reporter=list,github
+          E2E_BASE_URL=http://localhost:3004 pnpm exec playwright test e2e/account-onboarding.spec.ts --grep '@billing-setup' --max-failures=0 --reporter=list,github
       - name: Default Automotive workspace and end-to-end RO (phone and desktop)
+        id: acceptance_2
+        continue-on-error: true
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           AUTOMOTIVE_UNIFIED_DEFAULT=true PORT=3003 nohup pnpm start > automotive-web.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3003/sign-in && break; sleep 2; done
-          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --project=phone --max-failures=1 --reporter=list,github
+          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --project=phone --max-failures=0 --reporter=list,github
           # Each device signs in with the same disposable owners. Reset only
           # this loopback stack between devices, as in the other E2E batches.
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
-          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --project=desktop --max-failures=1 --reporter=list,github
+          E2E_BASE_URL=http://localhost:3003 pnpm exec playwright test e2e/approved-automotive.spec.ts e2e/automotive-owner-journey.spec.ts --project=desktop --max-failures=0 --reporter=list,github
       - name: Assigned RO handoffs and technician permissions (phone and desktop)
+        id: acceptance_3
+        continue-on-error: true
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
-          pnpm exec playwright test e2e/ro-handoffs.spec.ts e2e/technician-role.spec.ts e2e/tech-board.spec.ts --max-failures=1 --reporter=list,github
+          pnpm exec playwright test e2e/ro-handoffs.spec.ts e2e/technician-role.spec.ts e2e/tech-board.spec.ts --max-failures=0 --reporter=list,github
       - name: Playwright (phone 390x844 and desktop)
+        id: acceptance_4
+        continue-on-error: true
         run: |
           # Each batch signs in repeatedly with the same disposable accounts.
           # Reset local counters at the boundary after Automotive/RO coverage,
@@ -113,15 +123,22 @@ jobs:
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           pnpm e2e --project=desktop --max-failures=0 --grep-invert 'Scan a VIN barcode|No scan button|@mfa|@billing-setup|approved-automotive\.spec\.ts|automotive-owner-journey\.spec\.ts' --reporter=list,github
       - name: Job form development-mode smoke
+        id: acceptance_5
+        continue-on-error: true
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           PORT=3001 nohup pnpm dev > dev-web.log 2>&1 &
           for i in $(seq 1 45); do curl -fsS -o /dev/null http://localhost:3001/sign-in && break; sleep 2; done
           E2E_BASE_URL=http://localhost:3001 pnpm exec playwright test e2e/owner-usability.spec.ts --project=phone
       - name: Enforced MFA for every shop and internal role
+        id: acceptance_6
+        continue-on-error: true
         run: |
           pnpm exec tsx scripts/dev/reset-local-auth-throttle.ts
           E2E_MFA=true E2E_BASE_URL=http://localhost:3002 pnpm exec playwright test e2e/mfa-enforcement.spec.ts --grep '@mfa' --project=phone --output=test-results/mfa
+      - name: Require every acceptance batch
+        if: always() && contains(steps.*.outcome, 'failure')
+        run: exit 1
       - if: failure()
         run: |
           tail -100 web.log

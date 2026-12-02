@@ -17,6 +17,8 @@ import {
   invoiceRefund,
   stripeConnection,
   stripeOAuthAttempt,
+  quickbooksConnection,
+  quickbooksOAuthAttempt,
   shopSubscription,
   servicePlan,
   jobMedia,
@@ -139,6 +141,36 @@ async function invoiceFixture(t: SeededTenant) {
   );
 }
 const builders: Record<string, Builder> = {
+  "app.quickbooks_connection": async (t) =>
+    withTenant(t.businessId, t.owner.actor, async (tx) => {
+      const [row] = await tx
+        .insert(quickbooksConnection)
+        .values({
+          businessId: t.businessId,
+          realmId: "123456",
+          environment: "sandbox",
+          companyName: "RLS company",
+          tokensCiphertext: "fixture-encrypted",
+          expiresAt: new Date(Date.now() + 3600000),
+          refreshExpiresAt: new Date(Date.now() + 86400000),
+        })
+        .returning({ id: quickbooksConnection.id });
+      return row.id;
+    }),
+  "app.quickbooks_oauth_attempt": async (t) =>
+    withTenant(t.businessId, t.owner.actor, async (tx) => {
+      const [row] = await tx
+        .insert(quickbooksOAuthAttempt)
+        .values({
+          businessId: t.businessId,
+          ownerId: t.owner.userId,
+          stateHash: newToken().hash,
+          environment: "sandbox",
+          expiresAt: new Date(Date.now() + 599000),
+        })
+        .returning({ id: quickbooksOAuthAttempt.id });
+      return row.id;
+    }),
   "app.job": async (t) => {
     const vehicleId = await builders["app.vehicle"](t);
     return withTenant(t.businessId, t.owner.actor, async (tx) => {

@@ -397,7 +397,7 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   ).toBeVisible();
   await page.goto("/app/settings/business");
   await expect(
-    page.getByRole("textbox", { name: "Business legal name", exact: true }),
+    page.getByRole("textbox", { name: "Legal business name", exact: true }),
   ).toHaveValue(`${shopName} Revised`);
   const fresh = await browser.newContext({ baseURL });
   try {

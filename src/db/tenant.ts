@@ -317,6 +317,12 @@ export async function pingDatabase(): Promise<void> {
       sql`select auth_subject,token_hash from app.remembered_device limit 0`,
     ),
   );
+  await healthProbe("app_quickbooks_connector", "app", () =>
+    connectionFor("app")
+      .db.select({ id: schema.quickbooksConnection.id })
+      .from(schema.quickbooksConnection)
+      .limit(0),
+  );
   await healthProbe("app_business", "app", () =>
     connectionFor("app").db.select().from(schema.business).limit(0),
   );

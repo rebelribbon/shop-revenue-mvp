@@ -347,6 +347,7 @@ export async function listJobs(
   tx: TenantTx,
   query = "",
   assigneeUserId?: string,
+  before?: { at: Date; version: string },
 ) {
   const role = await currentMemberRole(tx);
   if (role === "technician") assigneeUserId = tx.actor.id!;
@@ -371,6 +372,9 @@ export async function listJobs(
     .from(latest)
     .where(
       and(
+        before
+          ? sql`(${latest.createdAt},${latest.version})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
+          : undefined,
         query.trim()
           ? or(
               ilike(latest.title, pattern),
@@ -393,6 +397,7 @@ export async function listJobs(
     query,
     assigneeUserId,
     staffScoped,
+    before,
   );
   return [...costed.map((j) => ({ ...j, documentOnly: false })), ...documents]
     .sort(
@@ -403,6 +408,24 @@ export async function listJobs(
     .slice(0, 100);
 }
 
+// Fetch stable keyset pages when computing a complete board or filtered list.
+// The old 100-row limit must never hide an older unpaid or unfinished job.
+export async function listAllJobs(
+  tx: TenantTx,
+  query = "",
+  assigneeUserId?: string,
+) {
+  const rows: Awaited<ReturnType<typeof listJobs>> = [];
+  let before: { at: Date; version: string } | undefined;
+  for (;;) {
+    const batch = await listJobs(tx, query, assigneeUserId, before);
+    rows.push(...batch);
+    if (batch.length < 100) return rows;
+    const last = batch.at(-1)!;
+    before = { at: last.createdAt, version: last.version };
+  }
+}
+
 // Older imported estimates can have no job.costed activity. Read their frozen
 // documents without inventing a cost history or modifying customer evidence.
 async function documentJobs(
@@ -411,6 +434,7 @@ async function documentJobs(
   query = "",
   assignee?: string,
   staffScoped = false,
+  before?: { at: Date; version: string },
 ) {
   const pattern = `%${query
     .trim()
@@ -440,6 +464,11 @@ async function documentJobs(
   const rows = await tx
     .select()
     .from(latest)
+    .where(
+      before
+        ? sql`(${latest.createdAt},${latest.id})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
+        : undefined,
+    )
     .orderBy(desc(latest.createdAt), desc(latest.id))
     .limit(100);
   return rows.map((v) => ({

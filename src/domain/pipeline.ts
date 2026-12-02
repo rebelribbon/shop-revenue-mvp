@@ -7,7 +7,7 @@ import { jobStatus, type JobStatus } from "@/lib/job-status";
 import { jobAssignees } from "./assignments";
 import { calculateJob } from "./job-costing";
 import { loadJobWorkflows } from "./job-workflow";
-import { jobInput, listJobs } from "./jobs";
+import { jobInput, listAllJobs } from "./jobs";
 
 export const STAGES = [
   { key: "estimate", statuses: ["draft", "sent"] },
@@ -38,7 +38,7 @@ export type BoardCard = {
 const DAY = 86400000;
 
 export async function loadPipeline(tx: TenantTx, now = new Date()) {
-  const jobs = await listJobs(tx);
+  const jobs = await listAllJobs(tx);
   const [flows, techs] = await Promise.all([
     loadJobWorkflows(
       tx,

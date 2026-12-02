@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { activity, jobRecord } from "@/db/schema";
 import { withTenant } from "@/db/tenant";
 import { createCustomer, createVehicle } from "@/domain/customers";
-import { createJob, getJob, jobInput } from "@/domain/jobs";
+import { createJob, getJob, jobInput, listAllJobs } from "@/domain/jobs";
 import {
   getShopWorkflow,
   saveShopWorkflow,
@@ -12,6 +12,31 @@ import {
 } from "@/domain/shop-workflow";
 import { markedUpPrice, markupMatrix } from "@/lib/shop-workflow";
 import { meta, seedTenant } from "../helpers/fixtures";
+
+it("keeps jobs older than the first database page searchable without duplicate revisions", async () => {
+  const t = await seedTenant("Job pages");
+  await withTenant(t.businessId, t.owner.actor, async (tx) => {
+    const c = await createCustomer(tx, meta(), {
+      firstName: "Pages",
+      lastName: "Customer",
+    });
+    for (let i = 0; i < 103; i++)
+      await createJob(
+        tx,
+        jobInput.parse({
+          customerId: c.id,
+          title: `Job ${i}`,
+          parts: [],
+          labor: [],
+        }),
+      );
+    const all = await listAllJobs(tx);
+    expect(all).toHaveLength(103);
+    expect(new Set(all.map((j) => j.id)).size).toBe(103);
+    expect(all.some((j) => j.title === "Job 0")).toBe(true);
+    expect(await listAllJobs(tx, "Job 0")).toHaveLength(1);
+  });
+});
 
 it("prices each cost tier at its boundary and preserves unknown costs", () => {
   const tiers = markupMatrix.parse([

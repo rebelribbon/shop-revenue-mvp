@@ -1,6 +1,7 @@
 import { releaseAutomotiveRoAction } from "@/server/actions/automotive-release";
 import { getShopWorkflow, jobHolds } from "@/domain/shop-workflow";
 import { JobHold } from "@/components/job-hold";
+import { HOLD_REASONS } from "@/lib/shop-workflow";
 import { LogContactButton } from "@/components/correspondence";
 import { RecordSection, WorkCard } from "@/components/record-section";
 import { CustomerContactActions } from "@/components/customer-contact-actions";
@@ -89,7 +90,7 @@ import { RoCosts } from "@/components/ro-costs";
 import { startClockAction, stopClockAction } from "@/server/actions/job-profit";
 import { withTenant } from "@/db/tenant";
 import { listAppointmentChoices } from "@/domain/appointments";
-import { getJob, listJobs } from "@/domain/jobs";
+import { getJob, listAllJobs } from "@/domain/jobs";
 import { JobEditor } from "@/components/job-editor";
 import { RoEstimateBuilder } from "@/components/ro-estimate-builder";
 import { canManageTeam } from "@/domain/membership";
@@ -124,6 +125,7 @@ export default async function JobsPage({
     view?: string;
     tech?: string;
     mode?: string;
+    page?: string;
   }>;
 }) {
   const {
@@ -149,6 +151,7 @@ export default async function JobsPage({
     view,
     tech,
     mode,
+    page: requestedPage,
   } = await searchParams;
   const boardView = view === "board" && !edit && !job && !creating;
   const s = await requireShopSession("/app/jobs");
@@ -178,10 +181,12 @@ export default async function JobsPage({
       repairState: wanted
         ? (await getTechnicianRepairs(tx, [wanted])).get(wanted)
         : undefined,
-      holds: wanted ? await jobHolds(tx, [wanted]) : new Map(),
       commonJobs: await listCommonJobs(tx),
       options: await listAppointmentChoices(tx),
-      jobs: await listJobs(tx, q ?? "", techOnly),
+      jobs:
+        wanted || creating || customerId
+          ? []
+          : await listAllJobs(tx, q ?? "", techOnly),
       pipeline: boardView ? await loadPipeline(tx) : null,
       recommendations: await tx
         .select({
@@ -215,6 +220,9 @@ export default async function JobsPage({
           )[0]
         : undefined,
     };
+    const holds = await jobHolds(tx, [
+      ...new Set([...page.jobs.map((j) => j.id), ...(wanted ? [wanted] : [])]),
+    ]);
     const selectedCustomer = page.selected
       ? (page.selected.data as { customerId?: string }).customerId
       : undefined;
@@ -292,6 +300,8 @@ export default async function JobsPage({
     }
     return {
       ...page,
+      holds,
+      asOf: new Date().getTime(),
       cabinet,
       proposalEvents:
         page.selected && s.role !== "technician" && !ownerAsTechnician
@@ -454,6 +464,23 @@ export default async function JobsPage({
             ? totalOf(b.id) - totalOf(a.id)
             : 0,
     );
+  const pageCount = Math.max(1, Math.ceil(rows.length / 50));
+  const pageNumber = Math.min(
+    pageCount,
+    Math.max(1, Math.floor(Number(requestedPage) || 1)),
+  );
+  const visibleRows = rows.slice((pageNumber - 1) * 50, pageNumber * 50);
+  const pageHref = (n: number) =>
+    `/app/jobs?${new URLSearchParams({ page: String(n), show: filter.key, ...(q ? { q } : {}), ...(sort ? { sort } : {}) })}`;
+  const holdNote = (id: string) => {
+    const hold = data.holds.get(id);
+    if (!hold?.reason) return null;
+    const minutes = Math.max(
+      0,
+      Math.floor((data.asOf - new Date(hold.since).getTime()) / 60000),
+    );
+    return `${HOLD_REASONS[hold.reason]} · ${minutes >= 1440 ? `${Math.floor(minutes / 1440)}d` : minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`} on hold`;
+  };
   const chosenCustomer = data.options.customers.find(
     (c) => c.id === customerId,
   );
@@ -2634,6 +2661,11 @@ export default async function JobsPage({
                         <span className={boardTone(c.status, c.ageDays)}>
                           {boardNote(c, statusLabels[c.status])}
                         </span>
+                        {holdNote(c.id) && (
+                          <span className="board-note warn">
+                            {holdNote(c.id)}
+                          </span>
+                        )}
                         {c.techId && (
                           <span className="board-tech">
                             {techName(c.techId)}
@@ -2719,13 +2751,17 @@ export default async function JobsPage({
                   </h2>
                   <p className="muted">
                     {q
-                      ? "Try another name. Only the 100 most recent matches show here."
+                      ? "Try another name or filter. All matching jobs are searchable."
                       : "Start a new job from a customer, add the work, then send the estimate."}
                   </p>
                 </div>
               ) : (
                 <div className="record-work-sections" aria-label="Jobs">
-                  {groupWork(rows, (j) => statusOf(j.id))
+                  <p className="muted">
+                    {rows.length} matching jobs · Page {pageNumber} of{" "}
+                    {pageCount}
+                  </p>
+                  {groupWork(visibleRows, (j) => statusOf(j.id))
                     .filter((group) => group.items.length > 0)
                     .map((group) => (
                       <RecordSection
@@ -2821,12 +2857,39 @@ export default async function JobsPage({
                                   ariaLabel={`Open job: ${j.title} · ${statusLabels[status]}`}
                                   nextAction={nextAction}
                                 />
+                                {holdNote(j.id) && (
+                                  <p className="notice">{holdNote(j.id)}</p>
+                                )}
                               </li>
                             );
                           })}
                         </ul>
                       </RecordSection>
                     ))}
+                  {pageCount > 1 && (
+                    <div
+                      className="money-actions"
+                      role="group"
+                      aria-label="Job pages"
+                    >
+                      {pageNumber > 1 && (
+                        <Link
+                          className="btn secondary"
+                          href={pageHref(pageNumber - 1)}
+                        >
+                          Previous jobs
+                        </Link>
+                      )}
+                      {pageNumber < pageCount && (
+                        <Link
+                          className="btn secondary"
+                          href={pageHref(pageNumber + 1)}
+                        >
+                          Next jobs
+                        </Link>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </>

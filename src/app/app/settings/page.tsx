@@ -68,6 +68,7 @@ export default async function SettingsPage({
           ["/app/settings/billing", "Shop Revenue subscription"],
           ["/app/settings/payments", "Connect or manage Stripe"],
           ["/app/settings/invoices", "Invoices & deposits"],
+          ["/app/settings/quickbooks", "QuickBooks connection"],
         ]
       : [],
     documents: owner

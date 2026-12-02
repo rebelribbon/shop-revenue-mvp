@@ -385,3 +385,182 @@ test("owner can save parts markup and public contact details without changing ex
   ).toHaveValue("Taylor");
   await auditUX(page);
 });
+
+test("background photos retain unsaved findings, block leaving during upload and can retry a failed file", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  const ro = await createNativeRo(page, "quick");
+  await openMyInspection(page, ro.id);
+  const point = page.locator(".inspection-point").first();
+  await point.getByRole("radio", { name: "Fail", exact: true }).check();
+  const notes = point.getByLabel(/^What did you find/);
+  await notes.fill("Unsaved measured condition stays on screen.");
+  await point.getByLabel(/^Recommended work/).fill("Repair this item.");
+  await point
+    .getByText("Add finding photo (optional)", { exact: true })
+    .click();
+  let release: () => void = () => {},
+    held = false,
+    first = true;
+  await page.route(
+    (url) =>
+      url.pathname === "/api/media/local" ||
+      url.pathname.includes("/storage/v1/object/"),
+    async (route) => {
+      if (route.request().method() !== "PUT" || !first) {
+        await route.continue();
+        return;
+      }
+      first = false;
+      held = true;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.fulfill({ status: 503, body: "retry upload" });
+    },
+  );
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/qT8AAAAASUVORK5CYII=",
+    "base64",
+  );
+  await point.getByLabel("Photos or video", { exact: true }).setInputFiles(
+    ["one.png", "two.png"].map((name) => ({
+      name,
+      mimeType: "image/png",
+      buffer: png,
+    })),
+  );
+  await expect.poll(() => held).toBe(true);
+  await page
+    .getByRole("button", { name: "Save and exit", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Wait for photo and video uploads to finish before submitting.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const before = page.url();
+  await page
+    .locator(".workspace-brand:visible, .workspace-mobile-brand:visible")
+    .first()
+    .click();
+  await expect(page).toHaveURL(before);
+  await expect(notes).toHaveValue(
+    "Unsaved measured condition stays on screen.",
+  );
+  release();
+  await expect(
+    point.getByRole("button", { name: "Retry one.png", exact: true }),
+  ).toBeVisible();
+  await point
+    .getByRole("button", { name: "Retry one.png", exact: true })
+    .click();
+  await expect(point.locator(".media-uploader img")).toHaveCount(2);
+  await expect(notes).toHaveValue(
+    "Unsaved measured condition stays on screen.",
+  );
+  await page
+    .getByRole("button", { name: "Save and exit", exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/app/jobs\\?job=${ro.id}$`));
+  await openMyInspection(page, ro.id);
+  await expect(page.getByLabel(/^What did you find/).first()).toHaveValue(
+    "Unsaved measured condition stays on screen.",
+  );
+});
+
+test("owner publishes a real available time, customer requests it, and confirmation creates the visit", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  await signInAutomotive(page);
+  await page.goto("/app/settings/booking");
+  const create = page.getByRole("button", {
+    name: "Create my booking link",
+    exact: true,
+  });
+  if (await create.count()) await create.click();
+  const day = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
+    hour = info.project.name === "phone" ? "09:15" : "11:15";
+  await page
+    .getByLabel("First available time", { exact: true })
+    .fill(`${day}T${hour}`);
+  await page
+    .getByRole("button", { name: "Publish booking times", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Booking times published. Calendar conflicts are hidden from customers.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const href = await page
+    .getByRole("link", { name: "Open your booking page", exact: true })
+    .getAttribute("href");
+  const customer = await browser.newContext({ baseURL }),
+    name = `Slot ${randomUUID().slice(0, 8)}`;
+  try {
+    const visitor = await customer.newPage();
+    await visitor.goto(href!);
+    await visitor.getByLabel("First name", { exact: true }).fill(name);
+    await visitor
+      .getByLabel("Mobile phone", { exact: true })
+      .fill("2105550144");
+    await visitor
+      .getByLabel("What do you need?", { exact: true })
+      .fill("Available time acceptance test");
+    const slots = visitor.getByLabel(
+      "Choose an available time (shop confirmation required)",
+      { exact: true },
+    );
+    const option = slots
+      .locator("option")
+      .filter({ hasText: hour === "09:15" ? /9:15/ : /11:15/ })
+      .first();
+    await expect(option).toHaveCount(1);
+    await slots.selectOption((await option.getAttribute("value"))!);
+    await visitor
+      .getByRole("button", { name: "Request a visit", exact: true })
+      .click();
+    await expect(visitor.getByRole("status")).toContainText(
+      "Your visit is not confirmed yet.",
+    );
+  } finally {
+    await customer.close();
+  }
+  await page.reload();
+  const request = page
+    .locator("article.card")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+  await request
+    .getByRole("button", { name: "Confirm appointment", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
+  await page.goto(`/app/schedule?week=${day}`);
+  await expect(
+    page.locator(".appointment-row").filter({ hasText: name }),
+  ).toHaveCount(1);
+});
+
+test("QuickBooks preparation explains activation and never shows an unconfigured shop as connected", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  await page.goto("/app/settings/quickbooks");
+  await expect(
+    page.getByRole("heading", {
+      name: "QuickBooks is not connected",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Connect to QuickBooks", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByText(/Invoice and payment sync is not enabled/),
+  ).toBeVisible();
+  await auditUX(page);
+});
