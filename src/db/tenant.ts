@@ -297,6 +297,13 @@ async function healthProbe(
 }
 
 export async function pingDatabase(): Promise<void> {
+  await healthProbe("app_inspection_settings_grant", "app", async () => {
+    const result = await connectionFor("app").db.execute(
+      sql`select has_column_privilege(current_user, 'app.business', 'inspection_media_requirements', 'UPDATE') as ready`,
+    );
+    if (result.rows[0]?.ready !== true)
+      throw new Error("Inspection settings write privilege is missing.");
+  });
   await healthProbe("app_business", "app", () =>
     connectionFor("app").db.select().from(schema.business).limit(0),
   );

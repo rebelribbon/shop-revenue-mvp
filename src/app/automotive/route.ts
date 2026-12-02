@@ -733,6 +733,7 @@ async function renderWorkspace(request: Request) {
       }));
       const tasks = [...taskRows.due, ...taskRows.later].map((item) => ({
         id: item.key,
+        category: item.category,
         title: item.title,
         type: "workflow",
         role:

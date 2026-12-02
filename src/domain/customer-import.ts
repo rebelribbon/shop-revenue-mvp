@@ -146,6 +146,7 @@ export async function previewCustomerImport(tx: TenantTx, csv: string) {
   const namesWithoutContact = new Set<string>();
   const seenContacts = new Map<string, string>();
   const seenVehicles = new Map<string, string>();
+  const unidentifiedVehicles = new Set<string>();
   return Promise.all(
     rows.map(async (row) => {
       if (!row.value) return { ...row, action: "Fix this row" };
@@ -153,6 +154,19 @@ export async function previewCustomerImport(tx: TenantTx, csv: string) {
         name = `${input.firstName} ${input.lastName}`.trim();
       try {
         const identity = input.email || input.phoneE164 || "";
+        if (input.vehicle && !input.vehicle.vin && !input.vehicle.plate) {
+          const key = [
+            identity || name,
+            input.vehicle.year,
+            input.vehicle.make.toLowerCase(),
+            input.vehicle.model.toLowerCase(),
+          ].join("|");
+          if (unidentifiedVehicles.has(key))
+            throw new Error(
+              "This vehicle repeats without a VIN or plate. Add an identifier or exclude the repeated row.",
+            );
+          unidentifiedVehicles.add(key);
+        }
         if (!identity) {
           const key = name.toLowerCase();
           if (namesWithoutContact.has(key))

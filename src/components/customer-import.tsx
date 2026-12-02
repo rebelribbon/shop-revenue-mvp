@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CUSTOMER_CSV_TEMPLATE } from "@/lib/customer-csv-template";
 import {
   importCustomersAction,
@@ -16,6 +16,7 @@ type PreviewRow = {
 };
 export function CustomerImport({ readOnly = false }: { readOnly?: boolean }) {
   const ready = useActionHydration();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [csv, setCsv] = useState("");
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
@@ -69,6 +70,7 @@ export function CustomerImport({ readOnly = false }: { readOnly?: boolean }) {
       setSelected([]);
       setCsv("");
       setFileName("");
+      if (fileInput.current) fileInput.current.value = "";
     } catch {
       setMessage(
         "Import could not be confirmed. Retry with this file to check the same saved request.",
@@ -106,6 +108,7 @@ export function CustomerImport({ readOnly = false }: { readOnly?: boolean }) {
       <label>
         Customer CSV file — up to 250 rows, 500 KB
         <input
+          ref={fileInput}
           type="file"
           accept=".csv,text/csv"
           disabled={!ready || pending || readOnly}

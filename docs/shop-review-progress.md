@@ -23,4 +23,4 @@ This tracks the full review against the existing production app. A recommendatio
 | Paid texting | Previously removed from scope; remains excluded |
 | Repository / database hardening | Remaining verification; do not drop extensions without checking dependencies |
 
-No existing dependency, subscription, messaging service or hosting purchase is authorized by this document. Commercial-launch evidence remains separate from the existing early-access deployment.
+A forward-only migration grants UPDATE on inspection_media_requirements only. It requires the existing production backup/migration gate; the release health probe checks that privilege. No existing dependency, subscription, messaging service or hosting purchase is authorized by this document. Commercial-launch evidence remains separate from the existing early-access deployment.

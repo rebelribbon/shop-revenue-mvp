@@ -64,7 +64,11 @@ export const business = app.table(
     // Email team members when an RO is handed to them (0053).
     handoffEmailPings: boolean("handoff_email_pings").notNull().default(true),
     inspectionMediaRequirements: jsonb("inspection_media_requirements")
-      .$type<{ photos: boolean; videos: boolean }>()
+      .$type<{
+        photos: boolean;
+        videos: boolean;
+        checklistMode?: "full" | "quick" | "skip";
+      }>()
       .notNull()
       .default({ photos: false, videos: false }),
     // Public "Book online" link (/book/<slug>); null = turned off.

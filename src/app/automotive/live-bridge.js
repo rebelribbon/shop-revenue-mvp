@@ -1778,7 +1778,12 @@ dashboard=function() {
   const costWarning=m.unknownCostJobs||m.unknownCounterSales;
   const title=m.month?new Date(m.month+"-15T12:00:00Z").toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"}):"This month";
   const metrics='<section class="card card-pad owner-answers" aria-label="Owner money answers"><h2>'+esc(title)+' · shop money</h2><div class="grid stats">'+stat("Money collected",money(m.collectedCents/100),"Payments received this month, including tax")+stat("Customers still owe",money(m.owedCents/100),"Outstanding invoice balances")+stat("Estimated profit",m.estimatedProfitCents===null?"Not ready":money(m.estimatedProfitCents/100),costWarning?"Add missing job costs to calculate profit":"Based on invoices issued this month, costs and recorded overhead")+'</div>'+(m.estimatedLaborJobs?'<p class="sub">'+m.estimatedLaborJobs+' job(s) use estimated labor costs.</p>':'')+(m.collectionMonths?.length?'<p class="notice">Some payments received this month belong to invoices issued in '+esc(m.collectionMonths.join(', '))+'. Their sales and profit stay in the invoice month.</p>':'')+(m.collectionMissingCosts?'<p class="notice">'+m.collectionMissingCosts+' earlier paid invoice(s) still need costs. Review Money & expenses.</p>':'')+'<a class="btn" href="/app/money">Review money & expenses</a></section>';
-  const calls=(data.tasks||[]).filter(t=>t.status==="open"&&t.customer&&customer(t.customer)?.phone).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,5);
+  const calls=(data.tasks||[]).filter(t=>t.status==="open"&&t.category!=="work"&&t.customer&&customer(t.customer)?.phone).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,5);
   const followups=calls.length?'<section class="card card-pad" aria-label="Call priorities"><h2>Who to follow up first</h2><p class="sub">Open tasks with a phone number, earliest due first. Review the customer record before calling.</p>'+calls.map(t=>'<div class="item"><div class="item-main"><b>'+esc(customer(t.customer).name)+'</b><p class="secondarytext">'+esc(t.detail||t.title||'Follow up')+(t.due?' · Due '+esc(t.due):'')+'</p></div><a class="btn small" href="tel:'+esc(customer(t.customer).phone.replace(/[^+0-9]/g,''))+'">Call</a><a class="btn small" href="/automotive?customer='+encodeURIComponent(t.customer)+'">Open customer</a></div>').join('')+'</section>':'';
-  return metrics+followups+html;
+  const container=document.createElement("div");
+  container.innerHTML=html;
+  const heading=container.querySelector(".page-head");
+  if(heading)heading.insertAdjacentHTML("afterend",metrics+followups);
+  else container.insertAdjacentHTML("afterbegin",metrics+followups);
+  return container.innerHTML;
 };
