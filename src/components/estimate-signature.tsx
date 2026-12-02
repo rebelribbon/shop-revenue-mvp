@@ -1,5 +1,6 @@
 "use client";
 import { lineName } from "@/lib/repair-groups";
+import { tireReadings } from "@/lib/inspection-templates";
 import { useActionHydration } from "./action-hydration";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -544,7 +545,17 @@ export function EstimateSignature({
                             {Object.entries(f.measurements)
                               .map(
                                 ([k, v]) =>
-                                  `${wheels[k as keyof typeof wheels]} ${v}`,
+                                  `${wheels[k as keyof typeof wheels]} ${v}${
+                                    tireReadings({ key: "", label: f.label })
+                                      ?.unit === "PSI"
+                                      ? " PSI"
+                                      : tireReadings({
+                                            key: "",
+                                            label: f.label,
+                                          })
+                                        ? "/32 in"
+                                        : ""
+                                  }`,
                               )
                               .join(" · ")}
                           </p>

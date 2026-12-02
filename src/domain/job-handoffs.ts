@@ -35,6 +35,7 @@ type HandoffData = {
 export type JobHandoff = HandoffData & {
   jobId: string;
   title: string;
+  customerName?: string | null;
   occurredAt: Date;
 };
 
@@ -228,6 +229,9 @@ export async function listMyJobHandoffs(tx: TenantTx): Promise<JobHandoff[]> {
       title: latest.title,
       data: latest.data,
       occurredAt: latest.occurredAt,
+      customerName: sql<
+        string | null
+      >`(select c.display_name from app.job j join app.customer c on c.business_id=j.business_id and c.id=j.customer_id where j.business_id=${tx.businessId} and j.id=${latest.jobId})`,
     })
     .from(latest)
     .leftJoin(
@@ -275,6 +279,7 @@ export async function listMyJobHandoffs(tx: TenantTx): Promise<JobHandoff[]> {
       ...data,
       jobId: row.jobId,
       title: row.title,
+      customerName: row.customerName,
       occurredAt: row.occurredAt,
     });
   }

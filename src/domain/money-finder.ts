@@ -40,7 +40,7 @@ export type MoneyCategory = (typeof moneyCategories)[number];
 export const categoryLabels: Record<MoneyCategory, string> = {
   declined: "Declined work",
   open_estimate: "Open estimates",
-  unpaid_invoice: "Unpaid invoices",
+  unpaid_invoice: "Unpaid — time to follow up",
   lapsed: "Not back in 6+ months",
   service_due: "Service due",
   new_lead: "New leads",
@@ -122,7 +122,8 @@ function candidates(
   ), declines AS (
     SELECT 'declined'::text AS category,coalesce(v.id,c.id) AS subject_id,c.id AS customer_id,v.id AS vehicle_id,
       c.display_name AS customer_name,v.label AS vehicle_label,c.phone_e164 AS phone,CASE WHEN c.email_opted_out_at IS NULL THEN c.email END AS email,
-      'Declined work: ' || left(string_agg(r.description,'; ' ORDER BY r.declined_at DESC,r.id),500) AS reason,
+      -- Parts are saved as "<repair> · <part>"; name each repair once.
+      'Declined work: ' || left(string_agg(DISTINCT split_part(r.description,' · ',1),'; '),500) AS reason,
       CASE WHEN bool_and(r.amount_cents IS NOT NULL) THEN sum(r.amount_cents) END AS amount_cents,
       max(r.declined_at) AS occurred_at,false AS renew_first,0::numeric AS lifetime
     FROM app.recommendation r LEFT JOIN vehicles v ON v.id=r.vehicle_id JOIN contacts c ON c.id=r.customer_id
