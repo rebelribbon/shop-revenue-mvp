@@ -46,9 +46,13 @@ export async function openMyInspection(page: Page, id: string) {
   if (await possession.isVisible()) {
     await possession.check();
     await page.getByLabel("Rack / bay", { exact: true }).fill("Bay 1");
-    await page
-      .getByRole("button", { name: "Start inspection", exact: true })
-      .click();
+    const start = page.getByRole("button", {
+      name: "Start inspection",
+      exact: true,
+    });
+    await start.click();
+    // Starting saves pickup first; wait until the checklist step is showing.
+    await expect(start).toHaveCount(0);
   }
 }
 export async function home(page: Page) {

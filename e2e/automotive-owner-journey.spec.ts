@@ -227,7 +227,12 @@ test("owner uses native controls from appointment through explicit customer deci
     exact: true,
   });
   const details = workflow.locator("xpath=ancestor::details");
-  if (await details.count()) await details.locator(":scope > summary").click();
+  // The panel opens itself at the billing stage; only open it when closed.
+  if (
+    (await details.count()) &&
+    !(await details.evaluate((d) => (d as HTMLDetailsElement).open))
+  )
+    await details.locator(":scope > summary").click();
   await workflow
     .getByRole("link", { name: "Create invoice", exact: true })
     .click();
