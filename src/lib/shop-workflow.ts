@@ -66,6 +66,16 @@ export const publicBrand = z
   .object({
     contactName: z.string().trim().max(80).default(""),
     tagline: z.string().trim().max(160).default(""),
+    logo: z
+      .string()
+      .max(160000)
+      .regex(/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/)
+      .optional(),
+    photo: z
+      .string()
+      .max(160000)
+      .regex(/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/)
+      .optional(),
   })
   .default({ contactName: "", tagline: "" });
 
@@ -101,3 +111,8 @@ export function findingSuggestions(label: string) {
     "Condition needs attention; add your observation or measurement below.",
   ];
 }
+
+export type CustomerShopBrand = ShopWorkflow["brand"] & {
+  phone?: string | null;
+  reviewLink?: string;
+};

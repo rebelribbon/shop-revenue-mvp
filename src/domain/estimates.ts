@@ -1,4 +1,5 @@
 import { changedBilledLines } from "@/lib/supplement";
+import { shopWorkflowInput } from "@/lib/shop-workflow";
 import { shareRecipient } from "./document-sharing";
 import { partLineCents } from "./job-costing";
 import { sealShareToken } from "@/lib/share-token";
@@ -264,6 +265,15 @@ export async function freezeEstimate(
     ...(data.warrantyMonths ? { warrantyMonths: data.warrantyMonths } : {}),
     title: data.title,
     shopName: shop.dba || shop.legalName,
+    shopBrand: {
+      ...shopWorkflowInput.parse(shop.workflowSettings).brand,
+      phone: shop.phoneE164,
+      ...((shop.reviewRequests as { link?: string })?.link?.startsWith(
+        "https://",
+      )
+        ? { reviewLink: (shop.reviewRequests as { link: string }).link }
+        : {}),
+    },
     customerName: c.customer.displayName,
     vehicleLabel: v
       ? [v.year, v.make, v.model, v.plate].filter(Boolean).join(" ") ||

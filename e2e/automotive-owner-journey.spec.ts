@@ -1,249 +1,163 @@
 import { expect, test } from "@playwright/test";
+import { drawEstimateSignature, waitForEmail } from "./helpers";
 import {
-  drawEstimateSignature,
-  signInWithPassword,
-  waitForEmail,
-} from "./helpers";
+  openMyInspection,
+  signInAutomotive,
+} from "./automotive-native-helpers";
+import { auditUX } from "./ux-audit";
 
-test("owner uses the visible controls from appointment through customer signature, repair, invoice and receipt", async ({
+test("owner uses native controls from appointment through explicit customer decisions, repairs, payment and release", async ({
   page,
   browser,
   baseURL,
 }, info) => {
   test.setTimeout(240_000);
-  page.setDefaultTimeout(20_000);
   const marker = `${info.project.name}-${Date.now()}`;
-  const name = `Journey ${marker}`;
-  const email = `journey-${marker}@example.test`;
-  const concern = `Brake vibration ${marker}`;
+  const first = `Journey ${marker}`,
+    name = `${first} Test`;
+  const email = `journey-${marker}@example.test`,
+    concern = `Brake vibration ${marker}`;
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (error) => errors.push(error.message));
   page.on("dialog", async (dialog) => {
-    errors.push(`Unexpected ${dialog.type()}: ${dialog.message()}`);
+    errors.push(dialog.message());
     await dialog.dismiss();
   });
-  // Observe real writes made by UI controls; never create work through an API
-  // or edit the page's data object to advance the workflow.
-  const save = async (operation: string, action: () => Promise<unknown>) => {
-    const response = page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/automotive/actions") &&
-        r.request().method() === "POST" &&
-        r.request().postDataJSON().operation === operation,
-    );
-    await action();
-    const result = await response;
-    expect(result.status()).toBe(200);
-    expect((await result.json()).ok).toBe(true);
-  };
-  const tab = async (label: string) =>
-    page
-      .locator("#ro-detail-tabs")
-      .getByRole("button", { name: label, exact: true })
-      .click();
-
-  await signInWithPassword(page, "owner.b@shop-b.test");
-  await expect(page).toHaveURL(/\/automotive$/);
-  await expect(page.locator("#app .app")).toBeVisible();
-  await page
-    .locator(".nav-item:visible, .screen-mobile-nav button:visible")
-    .filter({ hasText: "Customers" })
-    .first()
-    .click();
-  await page
-    .getByRole("button", { name: "+ Add customer", exact: true })
-    .click();
-  let modal = page.getByRole("dialog");
-  await modal.getByLabel("Full name", { exact: true }).fill(name);
-  await modal
-    .getByLabel(/^Mobile phone/)
-    .fill(`+1210555${String(Date.now()).slice(-4)}`);
-  await modal.getByLabel(/^Email address/).fill(email);
-  await modal
-    .getByRole("button", { name: "Create customer", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await signInAutomotive(page);
+  await page.goto("/app/customers/new");
+  await page.getByLabel("First name", { exact: true }).fill(first);
+  await page.getByLabel("Last name", { exact: true }).fill("Test");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Add customer", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/customers\/[0-9a-f-]+$/);
   const customerUrl = page.url();
-  await page
-    .getByRole("button", { name: "+ Add vehicle", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
-  await modal.getByLabel("Year", { exact: true }).fill("2019");
-  await modal.getByLabel("Make", { exact: true }).fill("Honda");
-  await modal.getByLabel("Model", { exact: true }).fill("Civic");
-  await modal.getByLabel("Mileage", { exact: true }).fill("88000");
-  await modal
-    .getByRole("button", { name: "Save vehicle", exact: true })
-    .click();
+  await page.getByRole("link", { name: "Vehicles", exact: true }).click();
+  await page.getByLabel("Year", { exact: true }).fill("2019");
+  await page.getByLabel("Make", { exact: true }).fill("Honda");
+  await page.getByLabel("Model", { exact: true }).fill("Civic");
+  await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "2019 Honda Civic", exact: true }),
   ).toBeVisible();
   await page.goto(customerUrl);
-  await page
-    .getByRole("button", {
-      name: `Schedule appointment for ${name}`,
-      exact: true,
-    })
-    .click();
-  modal = page.getByRole("dialog");
+  await page.getByRole("link", { name: "+ Appointment", exact: true }).click();
   await expect(
-    modal.getByRole("combobox", { name: "Vehicle", exact: true }),
-  ).toContainText("2019 Honda Civic");
-  await modal.getByLabel("Reason for visit", { exact: true }).fill(concern);
-  await modal
-    .getByRole("button", { name: "Schedule appointment", exact: true })
-    .click();
-  await expect(page).toHaveURL(/view=appointments/);
-  const appointment = page.getByRole("row").filter({ hasText: concern });
-  await expect(appointment).toContainText("Scheduled");
-  await page.reload();
-  await appointment.click();
-  await page
-    .getByRole("button", { name: "Check in & create RO", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
-  await expect(
-    modal.getByLabel("Customer concerns / reason for visit"),
-  ).toHaveValue(concern);
-  await modal
-    .getByRole("combobox", { name: /^Vehicle/ })
-    .selectOption({ label: "2019 Honda Civic" });
-  await modal.getByLabel("Mileage in", { exact: true }).fill("88001");
-  await modal
-    .getByRole("button", { name: "Create RO & assign work", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\?ro=[0-9a-f-]{36}$/);
-  const roUrl = page.url();
-  await page.goto("/automotive?view=appointments");
-  await expect(appointment).toContainText("Checked in");
-  await appointment.click();
-  await expect(
-    page.getByRole("button", { name: "Check in & create RO", exact: true }),
-  ).toHaveCount(0);
-  await page
-    .getByRole("link", { name: "Open repair order", exact: true })
-    .click();
-  await expect(page).toHaveURL(roUrl);
-
-  await page
-    .getByRole("button", {
-      name: "Open technician tools for this RO",
-      exact: true,
-    })
-    .click();
-  await tab("Diagnose");
-  await page
-    .getByRole("combobox", { name: "Was the concern reproduced?", exact: true })
-    .selectOption("yes");
-  await page
-    .getByLabel("Diagnostic trouble codes", { exact: true })
-    .fill("None");
-  await page
-    .getByLabel("Symptoms / conditions observed", { exact: true })
-    .fill("Vibration while braking.");
-  await page
-    .getByLabel("Tests and measured results", { exact: true })
-    .fill("Road test confirmed rotor vibration.");
-  await page
-    .getByLabel("Cause / technician finding", { exact: true })
-    .fill("Worn front rotors.");
-  await page
-    .getByLabel("Recommended correction for advisor", { exact: true })
-    .fill("Replace front brake rotors.");
-  await page.getByLabel("Bay / work area", { exact: true }).fill("Bay 1");
-  await page
-    .getByLabel("I have taken possession of this vehicle for diagnosis", {
-      exact: true,
-    })
-    .check();
-  await save("inspection.save", () =>
     page
-      .getByRole("button", { name: "Save diagnosis & continue →", exact: true })
-      .click(),
-  );
+      .getByLabel("Vehicle (optional)", { exact: true })
+      .locator("option:checked"),
+  ).toHaveText("2019 Honda Civic");
+  await page.getByLabel("Reason", { exact: true }).fill(concern);
+  await page.getByRole("button", { name: "Book visit", exact: true }).click();
   await expect(
-    page.getByRole("heading", {
-      name: "40-point vehicle inspection",
-      exact: true,
-    }),
+    page.getByText("Appointment booked.", { exact: true }),
   ).toBeVisible();
-  for (let section = 0; section < 8; section++) {
-    for (let item = 0; item < 5; item++) {
-      const point = page.locator(".tech-check").nth(item);
-      await save("inspection.save", () =>
-        point.getByRole("button", { name: "✓ OK", exact: true }).click(),
-      );
-      await expect(
-        point.getByRole("button", { name: "✓ OK", exact: true }),
-      ).toHaveAttribute("aria-pressed", "true");
-    }
-    if (section < 7)
-      await page
-        .getByRole("button", { name: "Next section →", exact: true })
-        .click();
+  const visit = page.locator(".appointment-row").filter({ hasText: concern });
+  await visit
+    .getByRole("link", { name: "Start job from visit", exact: true })
+    .click();
+  await expect(
+    page.getByLabel("Customer concerns / reason for visit", { exact: true }),
+  ).toHaveValue(concern);
+  await page.getByLabel("Mileage in", { exact: true }).fill("88001");
+  await page
+    .getByLabel("Inspection checklist", { exact: true })
+    .selectOption("skip");
+  await page
+    .getByRole("button", { name: "Create job & assign work", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app\/jobs\?job=[0-9a-f-]+$/);
+  const jobUrl = page.url(),
+    jobId = new URL(jobUrl).searchParams.get("job")!;
+  await openMyInspection(page, jobId);
+  await page
+    .getByLabel("Technician diagnosis", { exact: true })
+    .fill(
+      "Road test reproduced brake vibration. Front rotor wear confirmed. Recommend front brake rotors; cabin filter service offered separately.",
+    );
+  await page
+    .getByRole("button", { name: "Submit inspection to advisor", exact: true })
+    .click();
+  await expect(
+    page
+      .getByText("Inspection submitted to the advisor.", { exact: true })
+      .first(),
+  ).toBeVisible();
+  await page.goto(`/app/jobs?edit=${jobId}`);
+  for (const [index, description] of [
+    "Replace front brake rotors",
+    "Replace cabin air filter",
+  ].entries()) {
+    await page
+      .getByRole("button", { name: "+ Add another repair", exact: true })
+      .click();
+    await page
+      .getByLabel("Repair description", { exact: true })
+      .fill(description);
+    await page.getByLabel("Hours", { exact: true }).fill("1");
+    await page
+      .getByLabel("Customer rate / hr ($)", { exact: true })
+      .fill(index ? "40" : "120");
+    await page.getByText(/^Internal labor cost:/).click();
+    await page.getByLabel("Shop cost / hr ($)", { exact: true }).fill("20");
   }
   await page
+    .getByRole("button", { name: "Save & review proposal", exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/app/jobs\\?job=${jobId}`));
+  await page
     .getByRole("button", {
-      name: "Submit inspection → Notify advisor",
+      name: "Finalize estimate & prepare to send",
       exact: true,
     })
     .click();
-  await expect(page).toHaveURL(roUrl);
-  await tab("Price work");
-  const pricing = page.locator("#estimate-add-work");
-  await pricing
-    .getByRole("combobox", { name: "Why is this work included?", exact: true })
-    .selectOption("diagnosis");
-  await pricing
-    .getByLabel("Repair or service name", { exact: true })
-    .fill("Replace front brake rotors");
-  await pricing
-    .getByLabel("Parts selling price ($)", { exact: true })
-    .fill("120");
-  await pricing
-    .getByLabel("Labor selling price ($)", { exact: true })
-    .fill("95");
-  await pricing
-    .getByLabel("Shop parts + labor cost ($)", { exact: true })
-    .fill("75");
-  await pricing
-    .getByRole("button", { name: "+ Save repair to estimate", exact: true })
-    .click();
-  await expect(page.locator(".estimate-work-card")).toContainText(
-    "Replace front brake rotors",
-  );
+  await expect(
+    page.getByRole("link", { name: "Open customer estimate", exact: true }),
+  ).toBeVisible();
+  const emailSince = Date.now();
   await page
-    .locator(".workflow")
-    .getByRole("button", { name: /Review & send estimate/ })
+    .getByRole("button", { name: "Send email now", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Customer estimate", exact: true }),
+    page.getByText(
+      `Submitted to ${email}. Delivery/opening is not yet confirmed.`,
+      { exact: true },
+    ),
   ).toBeVisible();
-  await expect(page.getByText("What we found", { exact: true })).toBeVisible();
-  await expect(page.getByText(/\{"confirmed":/)).toHaveCount(0);
-  const estimateAt = Date.now();
-  await page
-    .getByRole("button", { name: "Finalize and email estimate →", exact: true })
-    .click();
-  await expect(
-    page.getByText("Estimate email submitted", { exact: true }),
-  ).toBeVisible();
-  const approvalLink = await waitForEmail(
+  const link = await waitForEmail(
     email,
-    estimateAt,
-    /http:\/\/localhost:3000\/(?:estimate\/[A-Za-z0-9_-]+|packet\?e=[A-Za-z0-9_-]+(?:&d=[A-Za-z0-9_-]+)*)/,
+    emailSince,
+    /http:\/\/localhost:\d+\/(?:estimate\/[A-Za-z0-9_-]+|packet\?e=[A-Za-z0-9_-]+(?:&d=[A-Za-z0-9_-]+)*)/,
   );
-  const customer = await browser.newContext({ baseURL });
+  const customer = await browser.newContext({
+    baseURL,
+    viewport: page.viewportSize(),
+  });
   try {
     const portal = await customer.newPage();
-    await portal.goto(approvalLink);
-    for (let step = 0; step < 5; step++) {
-      for (const approve of await portal
-        .getByRole("button", { name: "Approve this repair", exact: true })
-        .all())
-        await approve.click();
+    await portal.goto(link);
+    for (let step = 0; step < 6; step++) {
+      for (const repair of await portal
+        .locator(".estimate-repair-decision")
+        .all()) {
+        await expect(
+          repair.getByRole("button", {
+            name: "Approve this repair",
+            exact: true,
+          }),
+        ).toHaveAttribute("aria-pressed", "false");
+        const declined = (await repair.textContent())!.includes(
+          "Replace cabin air filter",
+        );
+        await repair
+          .getByRole("button", {
+            name: declined ? "Decline this repair" : "Approve this repair",
+            exact: true,
+          })
+          .click();
+      }
       const next = portal.getByRole("button", { name: /^Next: / });
       if (!(await next.count())) break;
+      await expect(next).toBeEnabled();
       await next.click();
     }
     await expect(
@@ -254,10 +168,6 @@ test("owner uses the visible controls from appointment through customer signatur
     ).toBeVisible();
     await portal.getByLabel("Your full name", { exact: true }).fill(name);
     await portal.getByRole("checkbox", { name: /I have reviewed/ }).check();
-    for (const radio of await portal
-      .getByRole("radio", { name: /^Approve / })
-      .all())
-      await radio.check();
     await drawEstimateSignature(portal);
     await portal
       .getByRole("button", { name: "Sign authorization", exact: true })
@@ -270,115 +180,111 @@ test("owner uses the visible controls from appointment through customer signatur
   } finally {
     await customer.close();
   }
-
-  await page.reload();
-  await page
-    .getByRole("button", {
-      name: "Open technician tools for this RO",
-      exact: true,
-    })
-    .click();
-  await tab("Repairs");
-  for (const repair of await page.locator(".tech-repair-card").all()) {
-    await save("repair.line", () =>
-      repair.getByRole("button", { name: "Start repair", exact: true }).click(),
-    );
-    await expect(
-      repair.getByRole("button", {
-        name: "✓ Mark repair complete",
+  await page.goto(`/app/jobs?job=${jobId}&mode=technician`);
+  const repairs = page.getByRole("region", {
+    name: "Approved repairs",
+    exact: true,
+  });
+  await expect(repairs).toContainText("Replace front brake rotors");
+  await expect(repairs).not.toContainText("Replace cabin air filter");
+  for (const form of await repairs
+    .locator("form")
+    .filter({
+      has: page.getByRole("button", {
+        name: "Save repair progress",
         exact: true,
       }),
-    ).toBeVisible();
-    const notes = repair.getByRole("textbox");
-    await notes.fill("Completed authorized repair and verified installation.");
-    await save("repair.line", () => notes.press("Tab"));
-    await save("repair.line", () =>
-      repair
-        .getByRole("button", { name: "✓ Mark repair complete", exact: true })
-        .click(),
-    );
-    await expect(repair).toHaveClass(/completed/);
+    })
+    .all()) {
+    await form.getByLabel("Started", { exact: true }).check();
+    await form
+      .getByLabel("Work performed", { exact: true })
+      .fill("Completed approved repair and verified installation.");
+    await form.getByLabel("Repair complete", { exact: true }).check();
+    await form
+      .getByRole("button", { name: "Save repair progress", exact: true })
+      .click();
+    await expect(repairs.getByRole("status")).toContainText(/saved/i);
   }
-  const qa = page.getByLabel("Final quality check notes", { exact: true });
-  await qa.fill("Road tested successfully; vibration resolved.");
-  await save("repair.qa", () => qa.press("Tab"));
-  await save("repair.qa", () =>
-    page
-      .getByRole("checkbox", { name: /I verified all approved work/ })
-      .check(),
-  );
-  await page
+  await page.reload();
+  await expect(
+    repairs.getByLabel("Repair complete", { exact: true }).first(),
+  ).toBeChecked();
+  await repairs.getByLabel("Quality check complete", { exact: true }).check();
+  await repairs
+    .getByLabel("Final checks and post-repair notes", { exact: true })
+    .fill("Road test passed. Brake vibration resolved.");
+  await repairs
     .getByRole("button", {
-      name: "Complete RO work → Notify advisor",
+      name: "Finish repairs & notify advisor",
       exact: true,
     })
     .click();
-  await expect(page).toHaveURL(/tab=invoice/);
-  const invoiceAt = Date.now();
-  await page
-    .getByRole("button", {
-      name: "Issue invoice & send payment link",
-      exact: true,
-    })
+  await expect(repairs.getByText(/Repair work is complete/)).toBeVisible();
+  await page.goto(jobUrl);
+  const workflow = page.getByRole("region", {
+    name: "Job workflow",
+    exact: true,
+  });
+  const details = workflow.locator("xpath=ancestor::details");
+  if (await details.count()) await details.locator(":scope > summary").click();
+  await workflow
+    .getByRole("link", { name: "Create invoice", exact: true })
     .click();
-  await expect(page).toHaveURL(/tab=payment/);
-  const invoiceLink = await waitForEmail(
-    email,
-    invoiceAt,
-    /http:\/\/localhost:3000\/invoice\/[A-Za-z0-9_-]+/,
+  await page
+    .getByRole("button", { name: "Create invoice", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Invoice ready", exact: true }),
+  ).toBeVisible();
+  const invoicePath = await page
+    .getByRole("link", { name: "Open customer invoice", exact: true })
+    .getAttribute("href");
+  await page
+    .getByRole("link", { name: "Open invoice & record payment", exact: true })
+    .click();
+  const invoice = page
+    .locator("article.card")
+    .filter({ has: page.getByRole("heading", { name: /^Invoice #/ }) });
+  await expect(invoice.getByLabel("Amount ($)", { exact: true })).toHaveValue(
+    "120.00",
   );
-  expect(invoiceLink).toContain("/invoice/");
-  await page
-    .getByRole("button", { name: "Record received payment", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
-  await modal
-    .getByLabel("Transaction reference", { exact: true })
+  await invoice
+    .getByLabel("Receipt / check reference", { exact: true })
     .fill(`E2E-CASH-${marker}`);
-  await modal
-    .getByRole("checkbox", {
-      name: "I confirm that the customer has actually paid this amount.",
-      exact: true,
-    })
-    .check();
-  await modal
-    .getByRole("button", {
-      name: "Record payment & issue receipt",
-      exact: true,
-    })
+  await invoice
+    .getByRole("button", { name: "Record payment", exact: true })
     .click();
-  await expect(
-    page.getByText(`Ref: E2E-CASH-${marker}`, { exact: false }),
-  ).toBeVisible();
-  // Vehicle release retains its explicit confirmation.
-  page.removeAllListeners("dialog");
-  page.once("dialog", (dialog) => dialog.accept());
+  await expect(invoice.getByText("Paid", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(invoice.getByText("Paid", { exact: true })).toBeVisible();
+  await page.goto(jobUrl);
   await page
-    .getByRole("button", { name: "Release vehicle & close RO", exact: true })
+    .getByRole("button", { name: "Release vehicle & close job", exact: true })
     .click();
-  await expect(
-    page.getByText("Vehicle released. RO closed.", { exact: true }),
-  ).toBeVisible();
   await page
-    .getByRole("button", { name: "View actual payment receipts", exact: true })
+    .getByRole("button", { name: "Yes, continue", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText("cash");
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await tab("Documents");
   await expect(
-    page.getByRole("heading", { name: "All RO documents", exact: true }),
+    page.getByRole("heading", {
+      name: "Vehicle released · job closed",
+      exact: true,
+    }),
   ).toBeVisible();
-  for (const name of [
-    "View inspection report",
-    "View estimate",
-    "View invoice",
-    "View payment receipts",
-  ])
-    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "View invoice", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "Replace front brake rotors",
-  );
-  await expect(page.getByRole("dialog")).toContainText("Outstanding balance");
+  await auditUX(page);
+  const receipt = await browser.newContext({ baseURL });
+  try {
+    const portal = await receipt.newPage();
+    await portal.goto(invoicePath!);
+    await expect(portal.getByRole("main")).toContainText("Paid");
+    await expect(portal.getByRole("main")).toContainText(
+      "Replace front brake rotors",
+    );
+    await expect(portal.getByRole("main")).not.toContainText(
+      "Replace cabin air filter",
+    );
+  } finally {
+    await receipt.close();
+  }
   expect(errors).toEqual([]);
 });

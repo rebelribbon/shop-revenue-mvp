@@ -1,3 +1,4 @@
+import { releaseAutomotiveRoAction } from "@/server/actions/automotive-release";
 import { getShopWorkflow, jobHolds } from "@/domain/shop-workflow";
 import { JobHold } from "@/components/job-hold";
 import { LogContactButton } from "@/components/correspondence";
@@ -357,6 +358,21 @@ export default async function JobsPage({
         page.selected && s.role !== "technician"
           ? await jobProfit(tx, page.selected.id)
           : null,
+      released: page.selected
+        ? (
+            await tx
+              .select({ id: activity.id })
+              .from(activity)
+              .where(
+                and(
+                  eq(activity.businessId, tx.businessId),
+                  eq(activity.subjectId, page.selected.id),
+                  eq(activity.kind, "ro.released"),
+                ),
+              )
+              .limit(1)
+          ).length > 0
+        : false,
       clock: await myClock(tx),
       deposit: page.selected ? await jobDeposit(tx, page.selected.id) : null,
       techs: await listTechs(tx),
@@ -469,6 +485,7 @@ export default async function JobsPage({
           customerId: chosenCustomer.id,
           vehicleId: chosenVehicle?.id,
           serviceAssetId: chosenAsset?.id,
+          concerns: data.sourceAppointment?.reason ?? undefined,
           title:
             data.fromMedia?.customerId === chosenCustomer.id
               ? (data.fromMedia.caption ?? "").slice(0, 200)
@@ -1246,6 +1263,28 @@ export default async function JobsPage({
                       : null
                   }
                 />
+                {inspectionFirst && flow?.stage === "paid" && (
+                  <section className="card">
+                    <h2>
+                      {data.released
+                        ? "Vehicle released · job closed"
+                        : "Paid — ready for pickup"}
+                    </h2>
+                    <p>
+                      Actual payments and the customer receipt remain in this
+                      job’s documents.
+                    </p>
+                    {!data.released && s.actor.type !== "support" && (
+                      <ActionForm
+                        action={releaseAutomotiveRoAction}
+                        hidden={{ jobId: selected.id }}
+                        submitLabel="Release vehicle & close job"
+                        confirm="Record that the customer has picked up the vehicle and close this job?"
+                        variant="secondary"
+                      />
+                    )}
+                  </section>
+                )}
                 <JobHold
                   asOf={new Date().toISOString()}
                   jobId={selected.id}
@@ -1992,6 +2031,13 @@ export default async function JobsPage({
                               readOnly={s.actor.type === "support"}
                               technicianOnly={false}
                               canEditEstimate={!selected.documentOnly}
+                              inspectionFirst={inspectionFirst}
+                              technicianHref={
+                                s.role === "owner" &&
+                                data.assignee === s.actor.id
+                                  ? `/app/jobs?job=${selected.id}&mode=technician`
+                                  : undefined
+                              }
                             />
                           </div>
                         </details>

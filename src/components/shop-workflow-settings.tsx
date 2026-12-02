@@ -19,11 +19,49 @@ export function ShopWorkflowSettings({
   const [tiers, setTiers] = useState<MarkupTier[]>(initial.partsMarkup);
   const [brand, setBrand] = useState(initial.brand);
   const [busy, setBusy] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
   const [message, setMessage] = useState("");
   const request = useRef(crypto.randomUUID());
   function edit(index: number, patch: Partial<MarkupTier>) {
     setTiers((t) => t.map((r, i) => (i === index ? { ...r, ...patch } : r)));
     request.current = crypto.randomUUID();
+  }
+  async function image(file: File | undefined, key: "logo" | "photo") {
+    if (!file || readingImage || busy) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8000000) {
+      setMessage("Choose a PNG, JPEG or WebP image under 8 MB.");
+      return;
+    }
+    setReadingImage(true);
+    try {
+      const bitmap = await createImageBitmap(file),
+        canvas = document.createElement("canvas");
+      const scale = Math.min(
+        1,
+        (key === "logo" ? 320 : 800) / Math.max(bitmap.width, bitmap.height),
+      );
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error();
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const data = canvas.toDataURL("image/jpeg", 0.7);
+      if (data.length > 160000) {
+        setMessage(
+          "That image is still too large. Choose a simpler or smaller image.",
+        );
+        return;
+      }
+      setBrand((b) => ({ ...b, [key]: data }));
+      request.current = crypto.randomUUID();
+    } catch {
+      setMessage("Could not read that image. Try PNG or JPEG.");
+    } finally {
+      setReadingImage(false);
+    }
   }
   return (
     <form
@@ -31,7 +69,7 @@ export function ShopWorkflowSettings({
       data-ux-ready={ready}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy || !ready || readOnly) return;
+        if (busy || readingImage || !ready || readOnly) return;
         const input = shopWorkflowInput.safeParse({
           partsMarkup: tiers,
           brand,
@@ -58,7 +96,7 @@ export function ShopWorkflowSettings({
     >
       <fieldset
         className="hydration-fields"
-        disabled={!ready || busy || readOnly}
+        disabled={!ready || busy || readingImage || readOnly}
       >
         <h2>Parts markup</h2>
         <p>
@@ -162,6 +200,52 @@ export function ShopWorkflowSettings({
             }}
           />
         </label>
+        <label>
+          Shop logo (optional)
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => void image(e.target.files?.[0], "logo")}
+          />
+        </label>
+        {brand.logo && (
+          <p>
+            Logo selected.{" "}
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                setBrand((b) => ({ ...b, logo: undefined }));
+                request.current = crypto.randomUUID();
+              }}
+            >
+              Remove logo
+            </button>
+          </p>
+        )}
+        <label>
+          Shop photo (optional)
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => void image(e.target.files?.[0], "photo")}
+          />
+        </label>
+        {brand.photo && (
+          <p>
+            Shop photo selected.{" "}
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                setBrand((b) => ({ ...b, photo: undefined }));
+                request.current = crypto.randomUUID();
+              }}
+            >
+              Remove shop photo
+            </button>
+          </p>
+        )}
         <button className="btn primary" disabled={busy}>
           {busy ? "Saving…" : "Save pricing & customer details"}
         </button>

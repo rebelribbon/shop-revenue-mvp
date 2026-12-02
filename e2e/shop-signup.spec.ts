@@ -38,7 +38,7 @@ test("a new owner creates their own isolated shop and reaches subscription billi
   await expect(page).toHaveURL(/\/start$/);
   await completeBusinessBasics(page, "New Owner", `Independent Shop ${stamp}`);
   await page.goto("/app/settings/billing");
-  await expect(page).toHaveURL(/\/automotive\?view=billing$/);
+  await expect(page).toHaveURL(/\/app\/settings\/billing$/);
   await page.goto("/app/customers");
   await expect(page.getByText("Ford", { exact: true })).toHaveCount(0);
   await page.goto("/start");

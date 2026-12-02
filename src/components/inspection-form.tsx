@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { diagnosisText } from "@/lib/diagnosis-text";
 import { useMediaTransfers } from "./media-transfers";
 import { findingSuggestions } from "@/lib/shop-workflow";
 import { useRef, useState } from "react";
@@ -105,7 +106,7 @@ export function InspectionForm({
 
   async function persist(submit: boolean) {
     if (!canEdit || !ready || pending) return false;
-    if (submit && transfers.pending) {
+    if (transfers.pending) {
       setMessage(
         "Wait for photo and video uploads to finish before submitting.",
       );
@@ -208,7 +209,7 @@ export function InspectionForm({
         {assessment.diagnosis.trim() && (
           <div className="inspection-result-diagnosis">
             <strong>Technician diagnosis</strong>
-            <p>{assessment.diagnosis}</p>
+            <p>{diagnosisText(assessment.diagnosis)}</p>
           </div>
         )}
         <div className="inspection-result-findings">
@@ -283,6 +284,12 @@ export function InspectionForm({
   return (
     <div className="inspection inspection-wizard" data-ux-ready={ready}>
       <header ref={headingRef} className="inspection-section-header">
+        {items.length === 0 && (
+          <p className="notice">
+            Diagnosis only — checklist skipped. Other components were not
+            assessed.
+          </p>
+        )}
         <p className="muted">
           {automotive ? "Vehicle inspection" : "Service inspection"} · {checked}{" "}
           of {items.length} checked

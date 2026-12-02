@@ -49,7 +49,7 @@ test("an invited owner confirms their own email and creates a separate shop", as
   await expect(page).toHaveURL(/\/start$/);
   await completeBusinessBasics(page, "New Owner", shopName);
   await page.goto("/app/settings/billing");
-  await expect(page).toHaveURL(/\/automotive\?view=billing$/);
+  await expect(page).toHaveURL(/\/app\/settings\/billing$/);
   await page.goto("/app/customers");
   await expect(page.getByText("Ford", { exact: true })).toHaveCount(0);
 });

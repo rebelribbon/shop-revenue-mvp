@@ -1,3 +1,5 @@
+import { CustomerShopHeader } from "@/components/customer-shop-header";
+import { readPublicShopBrand } from "@/domain/public-shop-brand";
 import { readBookingSlots } from "@/domain/booking-slots";
 import { notFound } from "next/navigation";
 import { BookingForm } from "@/components/booking-form";
@@ -20,9 +22,11 @@ export default async function BookPage({
   const { slug } = await params;
   const shop = await readBooking(slug);
   if (!shop) notFound();
+  const brand = await readPublicShopBrand("booking", slug);
   const slots = await readBookingSlots(slug);
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
+      <CustomerShopHeader name={shop.name} brand={brand} />
       <p className="muted">{shop.name}</p>
       <h1>Book a visit</h1>
       <p>

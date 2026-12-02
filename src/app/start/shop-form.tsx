@@ -85,14 +85,7 @@ export function ShopForm({
           <p>
             Working solo? You already have owner, advisor and technician access.
           </p>
-          <Link
-            className="btn secondary"
-            href={
-              automotive
-                ? "/automotive?view=settings&section=team"
-                : "/app/settings/team"
-            }
-          >
+          <Link className="btn secondary" href="/app/settings/team">
             Invite team members
           </Link>
           <p>

@@ -1,3 +1,5 @@
+import { CustomerShopHeader } from "@/components/customer-shop-header";
+import { readPublicShopBrand } from "@/domain/public-shop-brand";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { formatMoney } from "@/components/estimate-document";
@@ -21,6 +23,7 @@ export default async function CustomerPortalPage({
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const p = await readCustomerPortal(token, ip);
   if (!p) notFound();
+  const brand = await readPublicShopBrand("portal", token);
   const when = (iso: string) =>
     new Date(iso).toLocaleString("en-US", {
       timeZone: p.shop.timezone || "America/Chicago",
@@ -45,6 +48,7 @@ export default async function CustomerPortalPage({
   const first = p.toPay[0]?.href ?? p.toApprove[0]?.href ?? p.toSign[0]?.href;
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
+      <CustomerShopHeader name={p.shop.name} brand={brand} />
       <p className="muted">{p.shop.name}</p>
       <h1>Hi {p.customer.firstName || p.customer.displayName}</h1>
       {first ? (

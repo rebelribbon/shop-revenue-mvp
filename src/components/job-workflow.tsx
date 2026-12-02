@@ -154,6 +154,8 @@ export function JobWorkflow({
   readOnly,
   technicianOnly = false,
   canEditEstimate = true,
+  inspectionFirst = false,
+  technicianHref,
 }: {
   flow: Workflow;
   jobId: string;
@@ -161,6 +163,8 @@ export function JobWorkflow({
   readOnly: boolean;
   technicianOnly?: boolean;
   canEditEstimate?: boolean;
+  inspectionFirst?: boolean;
+  technicianHref?: string;
 }) {
   const office = !readOnly && !technicianOnly;
   const e = flow.latest?.estimate,
@@ -298,6 +302,18 @@ export function JobWorkflow({
               submitLabel="Start service plan"
               pendingLabel="Adding visits…"
             />
+          )
+        ) : inspectionFirst &&
+          (flow.stage === "ready" || flow.stage === "working") ? (
+          technicianHref ? (
+            <Link className="btn primary" href={technicianHref}>
+              Open approved repairs & quality check
+            </Link>
+          ) : (
+            <p>
+              The assigned technician completes the approved repairs and final
+              quality check before invoicing.
+            </p>
           )
         ) : flow.stage === "ready" ? (
           progress("in_progress", "Start job")

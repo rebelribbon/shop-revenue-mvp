@@ -77,7 +77,7 @@ export default async function TeamPage() {
   const seatsLeft = MAX_TEAM_SEATS - teamSeats;
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
-      <h1>Team</h1>
+      <h1>Team &amp; access</h1>
       {setup && setup.version > 0 && !setup.completed && (
         <p>
           <Link className="btn secondary" href="/start">

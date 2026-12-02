@@ -85,7 +85,9 @@ it("keeps current jobs in a table while retaining revisions, holds and tenant bo
         sql`update app.job set title='Invented title' where id=${job.id}`,
       ),
     ),
-  ).rejects.toThrow(/projection/);
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringMatching(/projection/) },
+  });
   expect(
     await withTenant(b.businessId, b.owner.actor, (tx) => getJob(tx, job.id)),
   ).toBeNull();

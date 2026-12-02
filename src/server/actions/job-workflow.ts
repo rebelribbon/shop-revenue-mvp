@@ -1,4 +1,6 @@
 "use server";
+import { getJob, jobInput } from "@/domain/jobs";
+import { AppError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prepareHandoffPing, sendHandoffPing } from "@/domain/handoff-pings";
@@ -17,6 +19,15 @@ const progress = defineShopAction({
     note: z.string().max(1000),
   }),
   run: async ({ tx, meta }, input) => {
+    if (
+      input.status === "completed" &&
+      jobInput.safeParse((await getJob(tx, input.jobId))?.data).data
+        ?.inspectionFirst
+    )
+      throw new AppError(
+        "INVALID_TRANSITION",
+        "Finish the approved repairs and quality check in the technician workspace.",
+      );
     const r = await recordJobProgress(tx, meta, input);
     return {
       ...r,

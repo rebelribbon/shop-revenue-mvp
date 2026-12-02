@@ -1,7 +1,7 @@
 // Durable per-line technician progress. These records belong to one
 // customer-authorized estimate version and are never simulated in the browser.
-import { and, asc, eq, inArray } from "drizzle-orm";
-import { activity } from "@/db/schema";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { activity, estimateVersion } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant";
 import { AppError, notFound } from "@/lib/errors";
 import { loadJobWorkflows, recordJobProgress } from "./job-workflow";
@@ -21,6 +21,20 @@ const empty = (): RepairState => ({
 export async function getTechnicianRepairs(tx: TenantTx, jobIds: string[]) {
   const result = new Map<string, RepairState>();
   if (!jobIds.length) return result;
+  const versions = await tx
+    .selectDistinctOn([estimateVersion.quoteId], {
+      jobId: estimateVersion.quoteId,
+      id: estimateVersion.id,
+    })
+    .from(estimateVersion)
+    .where(
+      and(
+        eq(estimateVersion.businessId, tx.businessId),
+        inArray(estimateVersion.quoteId, jobIds),
+      ),
+    )
+    .orderBy(estimateVersion.quoteId, desc(estimateVersion.version));
+  const currentVersion = new Map(versions.map((v) => [v.jobId, v.id]));
   const rows = await tx
     .select({
       subjectId: activity.subjectId,
@@ -43,6 +57,7 @@ export async function getTechnicianRepairs(tx: TenantTx, jobIds: string[]) {
   for (const row of rows) {
     const state = result.get(row.subjectId) ?? empty();
     const raw = row.data as Record<string, unknown>;
+    if (raw.versionId !== currentVersion.get(row.subjectId)) continue;
     if (
       row.kind === "technician.repair_line" &&
       typeof raw.lineId === "string"

@@ -12,7 +12,7 @@ import { defineShopAction } from "./define";
 export const saveShopWorkflowAction = defineShopAction({
   name: "saveShopWorkflow",
   ownerOnly: true,
-  input: z.object({ settings: z.string().max(20000) }),
+  input: z.object({ settings: z.string().max(340000) }),
   run: async ({ tx, meta }, i) => {
     const current = await getShopWorkflow(tx);
     return saveShopWorkflow(

@@ -1,3 +1,4 @@
+import { CustomerShopHeader } from "@/components/customer-shop-header";
 import { HydratedMain } from "@/components/hydrated-main";
 import { StripeButton } from "@/components/stripe-controls";
 import { notFound } from "next/navigation";
@@ -21,6 +22,16 @@ export default async function InvoicePage({
   const display = effectiveDisplay(i.displayTemplate, i.display);
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
+      <CustomerShopHeader
+        name={i.snapshot.shopName}
+        brand={
+          i.snapshot.shopBrand ?? {
+            contactName: "",
+            tagline: "",
+            phone: i.snapshot.shopPhone,
+          }
+        }
+      />
       <h1>Invoice #{i.number}</h1>
       <InvoiceDocument
         invoice={i}
@@ -49,6 +60,21 @@ export default async function InvoicePage({
           ))
         }
       />
+      {!i.voided &&
+        i.paidCents >= i.totalCents &&
+        i.snapshot.shopBrand?.reviewLink && (
+          <section className="card">
+            <h2>How did we do?</h2>
+            <a
+              className="btn secondary"
+              href={i.snapshot.shopBrand.reviewLink}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Leave a review
+            </a>
+          </section>
+        )}
       <PrintInvoice />
     </HydratedMain>
   );
