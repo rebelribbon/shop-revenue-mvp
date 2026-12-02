@@ -25,7 +25,7 @@ describe("Online booking", () => {
       {
         firstName: "Jordan",
         lastName: "TEST Booker",
-        phone: "(210) 831-2978",
+        phone: "(210) 555-0123",
         what: "2019 Ford F-150",
         service: "Brakes grinding",
         when: "Tuesday morning",
@@ -44,7 +44,7 @@ describe("Online booking", () => {
     expect(c?.leadSource).toBe("booking");
     expect(c).toMatchObject({
       displayName: "Jordan TEST Booker",
-      phoneE164: "+12108312978",
+      phoneE164: "+12105550123",
       notes: "Booked online: 2019 Ford F-150",
     });
     const tasks = await run((tx) =>
@@ -68,7 +68,7 @@ describe("Online booking", () => {
     await expect(
       requestBooking(
         slug!,
-        { firstName: "A", lastName: "B", phone: "(210) 831-2978" },
+        { firstName: "A", lastName: "B", phone: "(210) 555-0123" },
         null,
       ),
     ).rejects.toThrow(/isn’t active/);

@@ -12,7 +12,10 @@ import { getBusinessProfile } from "@/domain/business-profile";
 import { canManageTeam, listTeam } from "@/domain/membership";
 import { loadJobWorkflows } from "@/domain/job-workflow";
 import { getInspection } from "@/domain/inspections";
+import { getInspectionMediaRequirements } from "@/domain/inspection-media-settings";
 import { getTechnicianRepairs } from "@/domain/technician-repairs";
+import { myClock } from "@/domain/job-profit";
+import { getOwnerMoney } from "@/domain/owner-money";
 import { activity } from "@/db/schema";
 import { listMedia } from "@/domain/job-media";
 import { isAutomotive } from "@/lib/business-types";
@@ -105,6 +108,12 @@ async function renderWorkspace(request: Request) {
       const profile = await getBusinessProfile(tx);
       if (!isAutomotive(profile?.businessType ?? "automotive")) return null;
       const timezone = profile.timezone;
+      const inspectionSettings = await getInspectionMediaRequirements(tx);
+      const clock = await myClock(tx);
+      const ownerMoney =
+        session.role === "owner" && !selectedRoId && !params.has("view")
+          ? await getOwnerMoney(tx)
+          : null;
       const today = localDateKey(new Date(), timezone);
       const localDay = (date: Date) => localDateKey(date, timezone);
       const localTime = (date: Date) => localTimeKey(date, timezone);
@@ -420,8 +429,10 @@ async function renderWorkspace(request: Request) {
                   ? "customer"
                   : m.tag === "after"
                     ? "repair"
-                    : "diagnosis",
-              checkId: "",
+                    : m.inspectionItemKey
+                      ? "inspection"
+                      : "diagnosis",
+              checkId: m.inspectionItemKey ?? "",
               name:
                 m.caption ??
                 (m.mediaType === "video"
@@ -569,6 +580,7 @@ async function renderWorkspace(request: Request) {
               })),
             lines,
             media,
+            inspectionMode: inspection?.checklistMode ?? "full",
             inspectionItems: checklist,
             inspectionAssessment: assessment,
             authorizationRecords: technician
@@ -721,6 +733,7 @@ async function renderWorkspace(request: Request) {
       }));
       const tasks = [...taskRows.due, ...taskRows.later].map((item) => ({
         id: item.key,
+        category: item.category,
         title: item.title,
         type: "workflow",
         role:
@@ -776,6 +789,27 @@ async function renderWorkspace(request: Request) {
         onboarding: setupInProgress ? { step: setup!.step } : null,
         report,
         isLive: true,
+        inspectionSettings,
+        clock: clock
+          ? {
+              id: clock.id,
+              jobId: clock.jobId,
+              startedAt: clock.startedAt.toISOString(),
+            }
+          : null,
+        ownerMoney: ownerMoney
+          ? {
+              month: ownerMoney.month,
+              collectedCents: ownerMoney.collectedCents,
+              owedCents: ownerMoney.owedCents,
+              estimatedProfitCents: ownerMoney.estimatedProfitCents,
+              unknownCostJobs: ownerMoney.unknownCostJobs,
+              estimatedLaborJobs: ownerMoney.estimatedLaborJobs,
+              unknownCounterSales: ownerMoney.unknownCounterSales,
+              collectionMonths: ownerMoney.collectionMonths,
+              collectionMissingCosts: ownerMoney.collectionMissingCosts.length,
+            }
+          : null,
         authorizationPolicyReady: !!approvedAuthorization,
         authorizationPolicyBody: approvedAuthorization?.body ?? null,
         starterApprovalWording: STARTER_APPROVAL_WORDING,

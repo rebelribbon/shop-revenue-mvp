@@ -12,11 +12,13 @@ const saveRequirements = defineShopAction({
   input: z.object({
     photos: z.enum(["on", "true"]).optional(),
     videos: z.enum(["on", "true"]).optional(),
+    checklistMode: z.enum(["full", "quick", "skip"]).optional(),
   }),
   run: ({ tx, meta }, input) =>
     setInspectionMediaRequirements(tx, meta, {
       photos: input.photos !== undefined,
       videos: input.videos !== undefined,
+      checklistMode: input.checklistMode,
     }),
   persist: () => ({ message: "Inspection requirements saved." }),
 });

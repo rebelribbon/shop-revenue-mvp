@@ -29,6 +29,7 @@ export type EstimateLine = {
 };
 // The technician's findings, frozen with the estimate for the customer.
 export type EstimateInspection = {
+  checklistMode?: "full" | "quick" | "skip";
   diagnosis: string;
   checkedCount: number;
   // Immutable results shown to the customer, including passed and N/A checks.

@@ -50,7 +50,7 @@ export function defineShopAction<S extends z.ZodObject, R, A = R>(cfg: {
     meta: RequestMeta,
   ) => Promise<A>;
 }) {
-  const schema = cfg.input.extend({ clientRequestId: z.uuid() }).strict();
+  const schema = cfg.input.safeExtend({ clientRequestId: z.uuid() }).strict();
   return async (raw: unknown): Promise<ActionResult<A | R>> => {
     const meta = await getRequestMeta();
     try {

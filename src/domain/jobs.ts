@@ -37,7 +37,9 @@ export const jobInput = z.object({
   inspectionFirst: z.boolean().optional(),
   // The approved 8×5 technician checklist is explicit: old ROs retain their
   // original inspection point identities and existing authorization records.
-  inspectionTemplateVersion: z.enum(["approved-2026"]).optional(),
+  inspectionTemplateVersion: z
+    .enum(["approved-2026", "quick-2026", "skip-2026"])
+    .optional(),
   advisorUserId: z.uuid().optional(),
   // Recurring work; absent for a one-time job.
   repeat: repeatInput.nullable().optional(),
@@ -237,6 +239,10 @@ export async function createJob(tx: TenantTx, input: JobInput) {
         "Job changed. Refresh before revising it.",
       );
     const original = jobInput.parse(prior.data);
+    // Pricing revisions cannot change the inspection scope frozen at check-in.
+    // Older editors may omit these fields; keep the original values either way.
+    data.inspectionFirst = original.inspectionFirst;
+    data.inspectionTemplateVersion = original.inspectionTemplateVersion;
     if (
       original.customerId !== data.customerId ||
       original.vehicleId !== data.vehicleId ||

@@ -613,3 +613,84 @@ body.billing-view {
   min-height: 48px;
   font-size: 16px;
 }
+
+/* Keep check-in fields in one labelled column and uploads clear of bottom nav. */
+.checkin-new-customer,
+.checkin-new-vehicle {
+  display: grid;
+  gap: 16px;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+.checkin-new-customer[hidden],
+.checkin-new-vehicle[hidden] {
+  display: none;
+}
+.checkin-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.checkin-toggle input {
+  width: 24px;
+  height: 24px;
+}
+.live-form-error {
+  border: 1px solid #b91c1c;
+  color: #7f1d1d;
+  background: #fef2f2;
+}
+.media-transfer-status {
+  position: fixed;
+  z-index: 2000;
+  right: 16px;
+  bottom: 104px;
+  width: min(400px, calc(100vw - 32px));
+  max-height: 40vh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: white;
+  color: #172554;
+  box-shadow: 0 4px 24px #0002;
+}
+.transfer-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.uploaded-photo-preview {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin: 8px;
+}
+.tech-check-options {
+  flex-wrap: wrap;
+}
+
+.clock-panel,
+.owner-answers {
+  margin-bottom: 24px;
+}
+.clock-panel {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.clock-panel h2 {
+  font-size: 18px;
+}
+.clock-panel > p {
+  flex-basis: 100%;
+}

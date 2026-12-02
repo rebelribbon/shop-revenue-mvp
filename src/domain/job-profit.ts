@@ -189,6 +189,9 @@ export async function startClock(
     throw new AppError("FORBIDDEN", "Only shop members can clock time.");
   const userId = tx.actor.id;
   if (!(await getJob(tx, jobId))) throw notFound("That job");
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`${tx.businessId}:${userId}`},35))`,
+  );
   const running = await myClock(tx);
   // Switching jobs stops the clock on the old one first.
   if (running) {
@@ -222,6 +225,11 @@ export async function startClock(
 }
 
 export async function stopClock(tx: TenantTx, meta: RequestMeta) {
+  if (tx.actor.type !== "user" || !tx.actor.id)
+    throw new AppError("FORBIDDEN", "Only shop members can clock time.");
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`${tx.businessId}:${tx.actor.id}`},35))`,
+  );
   const running = await myClock(tx);
   if (!running)
     throw new AppError("INVALID_TRANSITION", "Your clock isn’t running.");

@@ -228,6 +228,7 @@ export async function freezeEstimate(
   const inspectionSummary: EstimateInspection | null = inspected.complete
     ? {
         diagnosis: inspected.assessment.diagnosis,
+        checklistMode: inspected.checklistMode,
         checkedCount: inspected.items.filter(
           (i) => i.status !== "unchecked" && i.status !== "na",
         ).length,

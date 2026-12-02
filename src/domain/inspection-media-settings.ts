@@ -6,6 +6,7 @@ import { audit, type RequestMeta } from "./records";
 export type InspectionMediaRequirements = {
   photos: boolean;
   videos: boolean;
+  checklistMode?: "full" | "quick" | "skip";
 };
 
 export async function getInspectionMediaRequirements(
@@ -16,7 +17,14 @@ export async function getInspectionMediaRequirements(
   );
   const saved = result.rows[0]?.requirements as
     Partial<InspectionMediaRequirements> | undefined;
-  return { photos: saved?.photos === true, videos: saved?.videos === true };
+  return {
+    photos: saved?.photos === true,
+    videos: saved?.videos === true,
+    checklistMode:
+      saved?.checklistMode === "quick" || saved?.checklistMode === "skip"
+        ? saved.checklistMode
+        : "full",
+  };
 }
 
 export async function setInspectionMediaRequirements(
@@ -27,7 +35,7 @@ export async function setInspectionMediaRequirements(
   await assertOwner(tx);
   const before = await getInspectionMediaRequirements(tx);
   await tx.execute(
-    sql`UPDATE app.business SET inspection_media_requirements = ${JSON.stringify(next)}::jsonb, updated_at = now() WHERE id = ${tx.businessId}`,
+    sql`UPDATE app.business SET inspection_media_requirements = inspection_media_requirements || ${JSON.stringify({ ...next, checklistMode: next.checklistMode ?? before.checklistMode })}::jsonb WHERE id = ${tx.businessId}`,
   );
   await audit(tx, meta, {
     action: "business.inspection_media_requirements_updated",

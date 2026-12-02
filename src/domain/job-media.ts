@@ -1,7 +1,7 @@
 // Field photos and videos: upload (prepare -> browser PUT -> finish), tag,
 // caption, choose what the customer sees, and attach to jobs.
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   activity,
   file,
@@ -259,7 +259,7 @@ export async function listMedia(
   tx: TenantTx,
   filter: { customerId?: string; jobId?: string },
 ) {
-  return tx
+  const rows = await tx
     .select()
     .from(jobMedia)
     .where(
@@ -274,6 +274,30 @@ export async function listMedia(
     )
     .orderBy(desc(jobMedia.createdAt))
     .limit(200);
+  if (!rows.length) return [];
+  const links = await tx
+    .select({ data: activity.data })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.businessId, tx.businessId),
+        eq(activity.kind, "media.added"),
+        inArray(
+          sql<string>`${activity.data}->>'mediaId'`,
+          rows.map((row) => row.id),
+        ),
+      ),
+    );
+  const keys = new Map(
+    links.map(({ data }) => {
+      const link = data as { mediaId?: string; inspectionItemKey?: string };
+      return [link.mediaId, link.inspectionItemKey];
+    }),
+  );
+  return rows.map((row) => ({
+    ...row,
+    inspectionItemKey: keys.get(row.id) ?? null,
+  }));
 }
 export type MediaItem = Awaited<ReturnType<typeof listMedia>>[number];
 

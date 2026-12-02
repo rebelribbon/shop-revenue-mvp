@@ -421,6 +421,13 @@
       "when": 1796224532001,
       "tag": "0059_account_security_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796224532002,
+      "tag": "0060_inspection_requirements_grant",
+      "breakpoints": true
     }
   ]
 }
