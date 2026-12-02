@@ -97,8 +97,14 @@ test("owner uses native controls from appointment through explicit customer deci
     "Replace front brake rotors",
     "Replace cabin air filter",
   ].entries()) {
+    // The rotors answer the customer's concern; the filter is an upsell.
     await page
-      .getByRole("button", { name: "+ Add another repair", exact: true })
+      .getByRole("button", {
+        name: index
+          ? "+ Add a recommendation"
+          : "+ Add something the customer asked for",
+        exact: true,
+      })
       .click();
     // Every repair stays on one page; work in the one just added.
     const repair = page.locator(".ro-estimate-repair").last();

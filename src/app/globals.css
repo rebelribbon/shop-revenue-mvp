@@ -6837,3 +6837,4 @@ main.customer-index-page {
 .docs-paper-repair th { text-align: left; font-weight: 600; }
 /* The technician's step, done in place when the viewer is the technician. */
 .ro-stage-work { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+.ro-common-job { flex-basis: 100%; }

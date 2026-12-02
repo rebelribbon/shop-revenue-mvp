@@ -853,6 +853,7 @@ export default async function JobsPage({
             <RoEstimateBuilder
               key={selected.version}
               markup={data.workflowSettings.partsMarkup}
+              commonJobs={data.commonJobs}
               initial={jobInput.parse(estimateInitial)}
               laborRateCents={data.profile?.laborSellRateCents}
               laborCostCents={data.profile?.laborCostRateCents}
