@@ -58,7 +58,7 @@ test("owner uses native controls from appointment through explicit customer deci
   await expect(
     page.getByLabel("Customer concerns / reason for visit", { exact: true }),
   ).toHaveValue(concern);
-  await page.getByLabel("Mileage in", { exact: true }).fill("88001");
+  await page.getByLabel("Mileage in (optional)", { exact: true }).fill("88001");
   await page
     .getByLabel("Inspection checklist", { exact: true })
     .selectOption("skip");

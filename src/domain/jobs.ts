@@ -373,7 +373,7 @@ export async function listJobs(
     .where(
       and(
         before
-          ? sql`(${latest.createdAt},${latest.version})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
+          ? sql`(date_trunc('milliseconds',${latest.createdAt}),${latest.version})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
           : undefined,
         query.trim()
           ? or(
@@ -389,7 +389,13 @@ export async function listJobs(
           : undefined,
       ),
     )
-    .orderBy(desc(latest.createdAt), desc(latest.version))
+    // Order by the millisecond value the cursor can carry. Postgres stores
+    // microseconds, but a JavaScript Date cannot; ordering on the finer value
+    // would skip rows that share a millisecond with the previous page's last row.
+    .orderBy(
+      sql`date_trunc('milliseconds',${latest.createdAt}) desc`,
+      desc(latest.version),
+    )
     .limit(100);
   const documents = await documentJobs(
     tx,
@@ -403,7 +409,7 @@ export async function listJobs(
     .sort(
       (a, b) =>
         b.createdAt.getTime() - a.createdAt.getTime() ||
-        b.version.localeCompare(a.version),
+        (b.version > a.version ? 1 : b.version < a.version ? -1 : 0),
     )
     .slice(0, 100);
 }
@@ -466,10 +472,13 @@ async function documentJobs(
     .from(latest)
     .where(
       before
-        ? sql`(${latest.createdAt},${latest.id})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
+        ? sql`(date_trunc('milliseconds',${latest.createdAt}),${latest.id})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
         : undefined,
     )
-    .orderBy(desc(latest.createdAt), desc(latest.id))
+    .orderBy(
+      sql`date_trunc('milliseconds',${latest.createdAt}) desc`,
+      desc(latest.id),
+    )
     .limit(100);
   return rows.map((v) => ({
     id: v.quoteId,

@@ -20,11 +20,16 @@ it("keeps jobs older than the first database page searchable without duplicate r
       firstName: "Pages",
       lastName: "Customer",
     });
+    const v = await createVehicle(tx, meta(), {
+      customerId: c.id,
+      make: "Honda",
+    });
     for (let i = 0; i < 103; i++)
       await createJob(
         tx,
         jobInput.parse({
           customerId: c.id,
+          vehicleId: v.id,
           title: `Job ${i}`,
           parts: [],
           labor: [],

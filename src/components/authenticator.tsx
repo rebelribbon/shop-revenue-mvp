@@ -162,6 +162,7 @@ export function Authenticator({
                   <label>
                     Authenticator
                     <select
+                      aria-label="Authenticator"
                       value={factorId}
                       onChange={(e) => setFactor(e.target.value)}
                     >

@@ -156,7 +156,7 @@ test("business profile saves and billing returns to native settings", async ({
   const old = await input.inputValue();
   await input.fill(`Native shop ${randomUUID().slice(0, 8)}`);
   const saved = await input.inputValue();
-  const tax = page.getByLabel(/I confirm.*tax rate/);
+  const tax = page.getByLabel(/I chose this tax rate/);
   if (await tax.count()) await tax.check();
   await page
     .getByRole("button", { name: "Save business profile", exact: true })

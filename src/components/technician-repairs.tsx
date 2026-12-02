@@ -111,6 +111,7 @@ export function TechnicianRepairs({
               <label>
                 Work performed
                 <textarea
+                  aria-label="Work performed"
                   maxLength={2000}
                   value={r.notes}
                   onChange={(e) =>
@@ -198,6 +199,7 @@ export function TechnicianRepairs({
             <label>
               Final checks and post-repair notes
               <textarea
+                aria-label="Final checks and post-repair notes"
                 value={notes}
                 maxLength={2000}
                 required

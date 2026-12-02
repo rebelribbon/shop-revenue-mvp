@@ -77,6 +77,7 @@ export function JobHold({
               <label>
                 Hold reason
                 <select
+                  aria-label="Hold reason"
                   value={reason}
                   onChange={(e) => {
                     setReason(e.target.value as typeof reason);
@@ -94,6 +95,7 @@ export function JobHold({
               <label>
                 Internal note
                 <input
+                  aria-label="Internal note"
                   maxLength={1000}
                   required={reason === "other"}
                   value={note}

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { checkInAction } from "@/server/actions/check-in";
 import { useActionHydration } from "./action-hydration";
@@ -23,6 +23,7 @@ export function CombinedCheckIn({
   initial?: Partial<JobInput>;
   defaultMode: "full" | "quick" | "skip";
 }) {
+  const uid = useId();
   const ready = useActionHydration(),
     router = useRouter();
   const [customer, setCustomer] = useState(initial.customerId ?? "");
@@ -118,41 +119,50 @@ export function CombinedCheckIn({
         )}
         {newCustomer ? (
           <>
-            <label>
-              First name
+            <div>
+              <label htmlFor={`${uid}-first-name`}>First name</label>
               <input
+                id={`${uid}-first-name`}
                 name="firstName"
                 maxLength={100}
                 autoComplete="given-name"
                 required
               />
-            </label>
-            <label>
-              Last name
+            </div>
+            <div>
+              <label htmlFor={`${uid}-last-name`}>Last name</label>
               <input
+                id={`${uid}-last-name`}
                 name="lastName"
                 maxLength={100}
                 autoComplete="family-name"
               />
-            </label>
-            <label>
-              Phone (optional)
-              <input name="phone" type="tel" autoComplete="tel" />
-            </label>
-            <label>
-              Email (optional)
+            </div>
+            <div>
+              <label htmlFor={`${uid}-phone-optional`}>Phone (optional)</label>
               <input
+                id={`${uid}-phone-optional`}
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+              />
+            </div>
+            <div>
+              <label htmlFor={`${uid}-email-optional`}>Email (optional)</label>
+              <input
+                id={`${uid}-email-optional`}
                 name="email"
                 type="email"
                 maxLength={254}
                 autoComplete="email"
               />
-            </label>
+            </div>
           </>
         ) : (
-          <label>
-            Customer
+          <div>
+            <label htmlFor={`${uid}-customer`}>Customer</label>
             <select
+              id={`${uid}-customer`}
               value={customer}
               required
               disabled={fixed}
@@ -173,7 +183,7 @@ export function CombinedCheckIn({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         )}
         {!newCustomer && !fixed && (
           <label>
@@ -188,31 +198,53 @@ export function CombinedCheckIn({
         {newVehicle || newCustomer ? (
           <fieldset className="card">
             <legend>Vehicle</legend>
-            <label>
-              Year (optional)
-              <input name="year" type="number" min="1886" max="2200" />
-            </label>
-            <label>
-              Make
-              <input name="make" maxLength={100} required />
-            </label>
-            <label>
-              Model
-              <input name="model" maxLength={100} required />
-            </label>
-            <label>
-              VIN (optional)
-              <input name="vin" maxLength={17} autoCapitalize="characters" />
-            </label>
-            <label>
-              Plate (optional)
-              <input name="plate" maxLength={20} autoCapitalize="characters" />
-            </label>
+            <div>
+              <label htmlFor={`${uid}-year-optional`}>Year (optional)</label>
+              <input
+                id={`${uid}-year-optional`}
+                name="year"
+                type="number"
+                min="1886"
+                max="2200"
+              />
+            </div>
+            <div>
+              <label htmlFor={`${uid}-make`}>Make</label>
+              <input id={`${uid}-make`} name="make" maxLength={100} required />
+            </div>
+            <div>
+              <label htmlFor={`${uid}-model`}>Model</label>
+              <input
+                id={`${uid}-model`}
+                name="model"
+                maxLength={100}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor={`${uid}-vin-optional`}>VIN (optional)</label>
+              <input
+                id={`${uid}-vin-optional`}
+                name="vin"
+                maxLength={17}
+                autoCapitalize="characters"
+              />
+            </div>
+            <div>
+              <label htmlFor={`${uid}-plate-optional`}>Plate (optional)</label>
+              <input
+                id={`${uid}-plate-optional`}
+                name="plate"
+                maxLength={20}
+                autoCapitalize="characters"
+              />
+            </div>
           </fieldset>
         ) : (
-          <label>
-            Vehicle
+          <div>
+            <label htmlFor={`${uid}-vehicle`}>Vehicle</label>
             <select
+              id={`${uid}-vehicle`}
               value={vehicle}
               required
               disabled={fixed}
@@ -225,42 +257,55 @@ export function CombinedCheckIn({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         )}
-        <label>
-          Customer concerns / reason for visit
+        <div>
+          <label htmlFor={`${uid}-customer-concerns-reason-for-v`}>
+            Customer concerns / reason for visit
+          </label>
           <textarea
+            id={`${uid}-customer-concerns-reason-for-v`}
             name="concerns"
             rows={3}
             maxLength={2000}
             required
             defaultValue={initial.concerns}
           />
-        </label>
-        <label>
-          Mileage in (optional)
+        </div>
+        <div>
+          <label htmlFor={`${uid}-mileage-in-optional`}>
+            Mileage in (optional)
+          </label>
           <input
+            id={`${uid}-mileage-in-optional`}
             name="mileage"
             type="number"
             min="0"
             max="3000000"
             defaultValue={initial.mileageIn ?? ""}
           />
-        </label>
-        <label>
-          Inspection checklist
-          <select name="inspectionMode" defaultValue={defaultMode}>
+        </div>
+        <div>
+          <label htmlFor={`${uid}-inspection-checklist`}>
+            Inspection checklist
+          </label>
+          <select
+            id={`${uid}-inspection-checklist`}
+            name="inspectionMode"
+            defaultValue={defaultMode}
+          >
             <option value="full">Full inspection — 40 points</option>
             <option value="quick">Quick inspection — 10 points</option>
             <option value="skip">Diagnosis only — skip checklist</option>
           </select>
-        </label>
+        </div>
         <p>
           Skipped checks are disclosed to the customer. Results start unchecked.
         </p>
-        <label>
-          Service advisor
+        <div>
+          <label htmlFor={`${uid}-service-advisor`}>Service advisor</label>
           <select
+            id={`${uid}-service-advisor`}
             name="advisor"
             defaultValue={initial.advisorUserId ?? currentUserId}
             required
@@ -273,13 +318,14 @@ export function CombinedCheckIn({
               </option>
             ))}
           </select>
-        </label>
+        </div>
         {!manager && (
           <input type="hidden" name="advisor" value={currentUserId} />
         )}
-        <label>
-          Technician
+        <div>
+          <label htmlFor={`${uid}-technician`}>Technician</label>
           <select
+            id={`${uid}-technician`}
             name="technician"
             defaultValue={
               techs.some((t) => t.userId === currentUserId) ? currentUserId : ""
@@ -293,7 +339,7 @@ export function CombinedCheckIn({
               </option>
             ))}
           </select>
-        </label>
+        </div>
         <button className="btn primary" disabled={busy}>
           {busy ? "Checking in…" : "Create job & assign work"}
         </button>
