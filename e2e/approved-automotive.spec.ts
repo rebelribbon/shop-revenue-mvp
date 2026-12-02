@@ -967,7 +967,12 @@ test("new RO keeps the visit details when adding a customer and vehicle", async 
   await modal.getByLabel("Year", { exact: true }).fill("2020");
   await modal.getByLabel("Make", { exact: true }).fill("Honda");
   await modal.getByLabel("Model", { exact: true }).fill("Accord");
-  await auditUX(page);
+  await expect(modal.locator(".btn.primary")).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await modal
     .getByRole("button", { name: "Create RO & assign work", exact: true })
     .click();
