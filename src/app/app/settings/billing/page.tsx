@@ -12,14 +12,13 @@ import { logger } from "@/lib/logger";
 import { requireOwnerView } from "@/server/views/shop";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { isAutomotive } from "@/lib/business-types";
-import { redirect } from "next/navigation";
 
-const fmt = (d: Date) =>
+const fmt = (d: Date, timeZone: string) =>
   d.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric",
-    timeZone: "America/Chicago",
+    timeZone,
   });
 
 export default async function BillingSettings({
@@ -30,8 +29,7 @@ export default async function BillingSettings({
   const s = await requireOwnerView("/app/settings/billing");
   const started = Boolean((await searchParams).started);
   const profile = await withTenant(s.businessId, s.actor, getBusinessProfile);
-  if (isAutomotive(profile?.businessType ?? "automotive"))
-    redirect(`/automotive?view=billing${started ? "&started=1" : ""}`);
+
   if (s.actor.type === "user" && s.role === "owner")
     await refreshShopSubscription(s.businessId).catch(() =>
       logger.warn({
@@ -108,7 +106,7 @@ export default async function BillingSettings({
             ) : (
               <p>
                 Add a card to start. You won’t be charged until{" "}
-                <strong>{fmt(trialEnd)}</strong>
+                <strong>{fmt(trialEnd, profile.timezone)}</strong>
                 {price ? `, then ${price}` : ""}. Cancel any time before then
                 and you pay nothing.
               </p>
@@ -128,7 +126,8 @@ export default async function BillingSettings({
             <h2>{access.trialEndsAt ? "Free trial" : "Subscription active"}</h2>
             {access.trialEndsAt && (
               <p>
-                Your trial ends <strong>{fmt(access.trialEndsAt)}</strong> (
+                Your trial ends{" "}
+                <strong>{fmt(access.trialEndsAt, profile.timezone)}</strong> (
                 {daysUntil(access.trialEndsAt, now)} days).{" "}
                 {access.cancelAt
                   ? "You canceled, so you won’t be charged."
@@ -138,7 +137,7 @@ export default async function BillingSettings({
             {!access.trialEndsAt && access.cancelAt && (
               <p>
                 Canceled. You can keep using Shop Revenue until{" "}
-                <strong>{fmt(access.cancelAt)}</strong>.
+                <strong>{fmt(access.cancelAt, profile.timezone)}</strong>.
               </p>
             )}
             {!access.trialEndsAt &&
@@ -146,7 +145,8 @@ export default async function BillingSettings({
               row?.currentPeriodEnd && (
                 <p>
                   {price ? `${price}. ` : ""}Renews{" "}
-                  <strong>{fmt(row.currentPeriodEnd)}</strong>.
+                  <strong>{fmt(row.currentPeriodEnd, profile.timezone)}</strong>
+                  .
                 </p>
               )}
             {canAct && (
@@ -162,7 +162,8 @@ export default async function BillingSettings({
           <>
             <h2>Your last payment didn’t go through</h2>
             <p>
-              Update your card by <strong>{fmt(access.lockAt)}</strong>. After
+              Update your card by{" "}
+              <strong>{fmt(access.lockAt, profile.timezone)}</strong>. After
               that you can still view and export your records, but you can’t
               make changes until billing is fixed.
             </p>

@@ -46,6 +46,8 @@ test("Technicians see only their jobs and no owner pages", async ({
   await page
     .getByRole("button", { name: "Assign technician", exact: true })
     .click();
+  // Wait for the saved assignment before reloading.
+  await expect(team.locator("summary")).toContainText("Tech: Tech B");
   await page.reload();
   const updatedTeam = page.locator("details.ro-team-assignment");
   if (!(await updatedTeam.evaluate((el) => (el as HTMLDetailsElement).open)))

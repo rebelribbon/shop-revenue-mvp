@@ -36,6 +36,8 @@ export async function requestBooking(
     what?: string;
     service?: string;
     when?: string;
+    slotId?: string;
+    clientRequestId?: string;
   },
   ip: string | null,
 ) {
@@ -49,6 +51,20 @@ export async function requestBooking(
       null,
       { type: "customer", id: null },
       async (tx) => {
+        if (input.slotId) {
+          if (
+            !input.clientRequestId ||
+            !/^[0-9a-f-]{36}$/i.test(input.clientRequestId)
+          )
+            throw new AppError(
+              "VALIDATION",
+              "Refresh the booking page before selecting a time.",
+            );
+          const r = await tx.execute(
+            sql`select app.reserve_booking_slot(${slug},${input.slotId}::uuid,${input.clientRequestId}::uuid,${input.firstName.trim()},${input.lastName.trim()},${phone},${email},${input.what?.trim() || null},${input.service?.trim() || null}) as id`,
+          );
+          return { id: String(r.rows[0].id) };
+        }
         const r = await tx.execute(
           sql`select app.request_booking(${slug},${input.firstName.trim()},${input.lastName.trim()},${phone},${email},${input.what?.trim() || null},${input.service?.trim() || null},${input.when?.trim() || null}) as id`,
         );
@@ -62,6 +78,11 @@ export async function requestBooking(
     );
     if (msg.includes("booking unavailable"))
       throw new AppError("NOT_FOUND", "This booking link isn’t active.");
+    if (msg.includes("no longer available"))
+      throw new AppError(
+        "CONFLICT",
+        "That time was just taken. Refresh the page and choose another time.",
+      );
     if (msg.includes("INVALID_TRANSITION"))
       throw new AppError("VALIDATION", "Check your name and phone number.");
     throw e;

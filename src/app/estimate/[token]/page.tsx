@@ -1,3 +1,4 @@
+import { CustomerShopHeader } from "@/components/customer-shop-header";
 import { HydratedMain } from "@/components/hydrated-main";
 import { ProposalOpenTracker } from "@/components/proposal-open-tracker";
 import { PrintDocument } from "@/components/invoice-controls";
@@ -30,6 +31,10 @@ export default async function PublicEstimatePage({
   if (stepped)
     return (
       <HydratedMain id="main-content" tabIndex={-1}>
+        <CustomerShopHeader
+          name={e.snapshot.shopName}
+          brand={e.snapshot.shopBrand}
+        />
         <ProposalOpenTracker token={token} />
         <h1>Estimate · Version {e.version}</h1>
         <p className="estimate-heading">
@@ -67,6 +72,10 @@ export default async function PublicEstimatePage({
     );
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
+      <CustomerShopHeader
+        name={e.snapshot.shopName}
+        brand={e.snapshot.shopBrand}
+      />
       <ProposalOpenTracker token={token} />
       <h1>Estimate · Version {e.version}</h1>
       <PrintDocument label="Print estimate / Save PDF" />

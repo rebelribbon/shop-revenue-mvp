@@ -1,3 +1,6 @@
+import { myClock } from "@/domain/job-profit";
+import { JobClock } from "@/components/job-clock";
+import { MediaTransfers } from "@/components/media-transfers";
 import { CorrespondenceProvider } from "@/components/correspondence";
 import { isAutomotive } from "@/lib/business-types";
 import { QuickFind } from "@/components/quick-find";
@@ -22,7 +25,7 @@ export default async function ShopLayout({
   children: React.ReactNode;
 }) {
   const s = await requireShopSession("/app");
-  const { b, billing, now, tasksDue } = await withTenant(
+  const { b, billing, now, tasksDue, clock } = await withTenant(
     s.businessId,
     s.actor,
     async (tx) => {
@@ -41,6 +44,7 @@ export default async function ShopLayout({
         billing: await shopBillingAccess(tx, now),
         now,
         tasksDue: (await listTasks(tx, now)).due.length,
+        clock: await myClock(tx),
       };
     },
   );
@@ -61,27 +65,6 @@ export default async function ShopLayout({
     const setup = await readOnboarding(s.actor.authSubject);
     if (setup.version > 0 && !setup.completed)
       redirect("/start?billing=returned");
-  }
-  if (auto && unified && path === "/app/customers/new")
-    redirect("/automotive?view=customers&newCustomer=1");
-  if (auto && unified && path === "/app/settings")
-    redirect("/automotive?view=settings");
-
-  // Redirect before returning any legacy sidebar, header or navigation.
-  // Preserve bookmarked follow-up filters and Home Services routes.
-  if (auto && unified && path === "/app") {
-    if (!["category", "view", "q", "page"].some((key) => query.get(key)))
-      redirect("/automotive");
-  }
-  if (auto && owner && path === "/app/settings/billing")
-    redirect(
-      `/automotive?view=billing${query.get("started") ? "&started=1" : ""}`,
-    );
-  if (auto && unified && owner && path === "/app/settings/payments") {
-    const target = new URLSearchParams({ view: "payments" });
-    const outcome = query.get("stripe");
-    if (outcome) target.set("stripe", outcome);
-    redirect(`/automotive?${target.toString()}`);
   }
   const billingLink = (text: string) =>
     owner ? <Link href="/app/settings/billing">{text} →</Link> : null;
@@ -110,10 +93,7 @@ export default async function ShopLayout({
         className={`workspace-shell${auto && unified ? " automotive-native" : ""}`}
       >
         <aside className="workspace-sidebar">
-          <Link
-            href={auto && unified ? "/automotive" : "/app"}
-            className="workspace-brand"
-          >
+          <Link href="/app" className="workspace-brand">
             <span className="workspace-brand-mark" aria-hidden="true">
               {auto && unified
                 ? "S"
@@ -126,7 +106,7 @@ export default async function ShopLayout({
           </Link>
           <WorkspaceNavigation
             automotive={isAutomotive(b?.businessType ?? "automotive")}
-            unifiedAutomotive={auto && unified}
+            unifiedAutomotive={false}
             canSeeMoney={s.role === "owner"}
             technicianOnly={s.role === "technician"}
             counts={{ "/app/tasks": tasksDue }}
@@ -147,14 +127,6 @@ export default async function ShopLayout({
           >
             {b?.dba || b?.legalName}
           </Link>
-          {isAutomotive(b?.businessType ?? "automotive") && (
-            <Link
-              className="btn secondary workspace-automotive-link"
-              href="/automotive"
-            >
-              Automotive
-            </Link>
-          )}
           {s.role !== "technician" && (
             <QuickFind
               automotive={isAutomotive(b?.businessType ?? "automotive")}
@@ -163,7 +135,7 @@ export default async function ShopLayout({
           {s.role !== "technician" && (
             <Link
               className="btn new-button"
-              href={auto && unified ? "/automotive?new=1" : "/app/create"}
+              href={auto ? "/app/jobs?new=1" : "/app/create"}
               aria-label="New"
             >
               <span aria-hidden="true">+</span>
@@ -193,6 +165,15 @@ export default async function ShopLayout({
           )}
         </header>
         <div className="workspace-body">
+          {clock && !(path === "/app/jobs" && query.get("job")) && (
+            <JobClock
+              timeZone={b.timezone}
+              running={{
+                jobId: clock.jobId,
+                startedAt: clock.startedAt.toISOString(),
+              }}
+            />
+          )}
           {billing.kind === "unavailable" && (
             <p className="notice error">
               Subscription billing needs attention.{" "}
@@ -243,15 +224,17 @@ export default async function ShopLayout({
               </div>
             )}
           {s.actor.type === "user" && s.role !== "technician" ? (
-            <CorrespondenceProvider>{children}</CorrespondenceProvider>
+            <MediaTransfers>
+              <CorrespondenceProvider>{children}</CorrespondenceProvider>
+            </MediaTransfers>
           ) : (
-            children
+            <MediaTransfers>{children}</MediaTransfers>
           )}
         </div>
         <WorkspaceNavigation
           mobile
           automotive={isAutomotive(b?.businessType ?? "automotive")}
-          unifiedAutomotive={auto && unified}
+          unifiedAutomotive={false}
           canSeeMoney={s.role === "owner"}
           technicianOnly={s.role === "technician"}
           counts={{ "/app/tasks": tasksDue }}

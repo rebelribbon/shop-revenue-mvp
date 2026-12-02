@@ -2,6 +2,8 @@ import { AppError } from "@/lib/errors";
 import { mfaNeeded, mfaRequired } from "@/lib/mfa-policy";
 import { supabaseServer } from "./supabase";
 import { hasEmailStep, securityContext } from "./email-security";
+import { hasRememberedDevice } from "./remembered-device";
+import { getSessionState } from "./session";
 export async function sessionNeedsMfa(force = false, allowEmail = true) {
   const required = mfaRequired(process.env, force);
   // Not required here (local development or the test-data preview site).
@@ -20,7 +22,15 @@ export async function sessionNeedsMfa(force = false, allowEmail = true) {
   if (data.currentLevel === "aal2") return false;
   if (allowEmail && !force) {
     try {
-      if (await hasEmailStep(await securityContext())) return false;
+      const context = await securityContext();
+      if (await hasEmailStep(context)) return false;
+      const state = await getSessionState();
+      if (
+        state.kind === "shop" &&
+        ["staff", "technician"].includes(state.session.role) &&
+        (await hasRememberedDevice(context))
+      )
+        return false;
     } catch {
       // An unavailable or invalid email proof never grants access. The
       // required second step below stays in force.

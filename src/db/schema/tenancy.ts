@@ -73,6 +73,7 @@ export const business = app.table(
       .default({ photos: false, videos: false }),
     // Public "Book online" link (/book/<slug>); null = turned off.
     bookingSlug: text("booking_slug"),
+    workflowSettings: jsonb("workflow_settings").notNull().default({}),
     // Profit the shop aims for on a job, in basis points (4000 = 40%).
     targetMarginBps: integer("target_margin_bps").notNull().default(4000),
     status: text("status").notNull().default("active"),

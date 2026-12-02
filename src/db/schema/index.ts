@@ -16,3 +16,5 @@ export * from "./job-media";
 export * from "./documents";
 export * from "./tasks";
 export * from "./shop-authorization";
+export * from "./jobs";
+export * from "./quickbooks";

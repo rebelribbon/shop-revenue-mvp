@@ -1,3 +1,6 @@
+import { CustomerShopHeader } from "@/components/customer-shop-header";
+import { readPublicShopBrand } from "@/domain/public-shop-brand";
+import { readBookingSlots } from "@/domain/booking-slots";
 import { notFound } from "next/navigation";
 import { BookingForm } from "@/components/booking-form";
 import { HydratedMain } from "@/components/hydrated-main";
@@ -19,12 +22,16 @@ export default async function BookPage({
   const { slug } = await params;
   const shop = await readBooking(slug);
   if (!shop) notFound();
+  const brand = await readPublicShopBrand("booking", slug);
+  const slots = await readBookingSlots(slug);
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
+      <CustomerShopHeader name={shop.name} brand={brand} />
       <p className="muted">{shop.name}</p>
       <h1>Book a visit</h1>
       <p>
-        Tell us what you need and we’ll call you to set a time.
+        Choose an available time or ask us to arrange one. We’ll contact you to
+        confirm your visit.
         {shop.phone && (
           <>
             {" "}
@@ -33,7 +40,11 @@ export default async function BookPage({
           </>
         )}
       </p>
-      <BookingForm slug={slug} automotive={isAutomotive(shop.businessType)} />
+      <BookingForm
+        slots={slots}
+        slug={slug}
+        automotive={isAutomotive(shop.businessType)}
+      />
     </HydratedMain>
   );
 }

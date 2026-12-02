@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { markedUpPrice, type MarkupTier } from "@/lib/shop-workflow";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { JobInput } from "@/domain/jobs";
@@ -87,8 +88,10 @@ export function RoEstimateBuilder({
   laborRateCents = 0,
   laborCostCents = 0,
   partsTaxable = true,
+  markup = [],
 }: {
   initial: JobInput;
+  markup?: MarkupTier[];
   laborRateCents?: number;
   laborCostCents?: number;
   partsTaxable?: boolean;
@@ -394,6 +397,34 @@ export function RoEstimateBuilder({
                       />
                     </label>
                   </div>
+                  {markup.length > 0 && (
+                    <button
+                      className="btn secondary"
+                      type="button"
+                      disabled={
+                        !ready ||
+                        pending ||
+                        markedUpPrice(part.unitCostCents, markup) === null
+                      }
+                      onClick={() =>
+                        change(repair.id, (r) => ({
+                          ...r,
+                          parts: r.parts.map((p, i) =>
+                            i === partIndex
+                              ? {
+                                  ...p,
+                                  unitPriceCents:
+                                    markedUpPrice(p.unitCostCents, markup) ??
+                                    p.unitPriceCents,
+                                }
+                              : p,
+                          ),
+                        }))
+                      }
+                    >
+                      Use parts pricing
+                    </button>
+                  )}
                   <details className="ro-internal-cost">
                     <summary>
                       Internal part cost:{" "}

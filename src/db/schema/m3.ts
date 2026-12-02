@@ -59,6 +59,7 @@ export type AuthorizationPolicy = {
 export type EstimateSnapshot = {
   title: string;
   shopName: string;
+  shopBrand?: import("@/lib/shop-workflow").CustomerShopBrand;
   customerName: string;
   vehicleLabel: string;
   serviceLabel?: string;

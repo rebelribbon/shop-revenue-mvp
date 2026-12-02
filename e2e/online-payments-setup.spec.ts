@@ -9,7 +9,8 @@ test("owner payment setup keeps the connection option visible and explains platf
   page.on("pageerror", (error) => errors.push(error.message));
   await signInWithPassword(page, "owner.b@shop-b.test");
   await page.goto("/app/settings");
-  await page.getByRole("link", { name: /Online payments/ }).click();
+  await page.getByRole("link", { name: /^Billing & payments/ }).click();
+  await page.getByRole("link", { name: /^Connect or manage Stripe/ }).click();
   await expect(page).toHaveURL(/\/app\/settings\/payments$/);
   await expect(
     page.getByRole("heading", { name: "Connect your Stripe account" }),

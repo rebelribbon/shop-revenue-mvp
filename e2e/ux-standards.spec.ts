@@ -254,6 +254,7 @@ test("core pages stay within three homepage clicks and primary actions follow th
   await auditPage(page);
   await page.goto("/app");
   await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: /^Business Contact details/ }).click();
   await page
     .getByRole("link", { name: "Business profile", exact: false })
     .click();

@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { rememberVerifiedDevice } from "@/server/auth/remembered-device";
 import { z } from "zod";
 import { checkAuthThrottle } from "@/domain/auth-throttle";
 import {
@@ -161,6 +162,7 @@ export async function verifySecondStepCode(
       }
     }
     await grantEmailStep(context, version);
+    if (form.get("rememberDevice") === "on") await rememberVerifiedDevice();
   } catch (error) {
     return {
       ok: false,

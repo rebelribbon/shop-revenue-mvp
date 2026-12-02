@@ -7,6 +7,7 @@ import {
   customer,
   estimateVersion,
   jobAssignment,
+  jobRecord,
   membership,
   recommendation,
   vehicle,
@@ -310,22 +311,14 @@ export async function getJob(tx: TenantTx, id: string) {
   }
   const [job] = await tx
     .select({
-      version: activity.id,
-      id: activity.subjectId,
-      title: activity.summary,
-      data: activity.data,
-      createdAt: activity.occurredAt,
+      version: jobRecord.versionId,
+      id: jobRecord.id,
+      title: jobRecord.title,
+      data: jobRecord.data,
+      createdAt: jobRecord.costedAt,
     })
-    .from(activity)
-    .where(
-      and(
-        eq(activity.businessId, tx.businessId),
-        eq(activity.kind, "job.costed"),
-        eq(activity.subjectType, "job"),
-        eq(activity.subjectId, id),
-      ),
-    )
-    .orderBy(desc(activity.occurredAt), desc(activity.id))
+    .from(jobRecord)
+    .where(and(eq(jobRecord.businessId, tx.businessId), eq(jobRecord.id, id)))
     .limit(1);
   const result = job
     ? { ...job, documentOnly: false }
@@ -354,27 +347,21 @@ export async function listJobs(
   tx: TenantTx,
   query = "",
   assigneeUserId?: string,
+  before?: { at: Date; version: string },
 ) {
   const role = await currentMemberRole(tx);
   if (role === "technician") assigneeUserId = tx.actor.id!;
   const staffScoped = role === "staff" && !(await canManageTeam(tx));
   const latest = tx
-    .selectDistinctOn([activity.subjectId], {
-      version: activity.id,
-      id: activity.subjectId,
-      title: activity.summary,
-      data: activity.data,
-      createdAt: activity.occurredAt,
+    .select({
+      version: jobRecord.versionId,
+      id: jobRecord.id,
+      title: jobRecord.title,
+      data: jobRecord.data,
+      createdAt: jobRecord.costedAt,
     })
-    .from(activity)
-    .where(
-      and(
-        eq(activity.businessId, tx.businessId),
-        eq(activity.kind, "job.costed"),
-        eq(activity.subjectType, "job"),
-      ),
-    )
-    .orderBy(activity.subjectId, desc(activity.occurredAt), desc(activity.id))
+    .from(jobRecord)
+    .where(eq(jobRecord.businessId, tx.businessId))
     .as("latest_jobs");
   const pattern = `%${query
     .trim()
@@ -385,6 +372,9 @@ export async function listJobs(
     .from(latest)
     .where(
       and(
+        before
+          ? sql`(date_trunc('milliseconds',${latest.createdAt}),${latest.version})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
+          : undefined,
         query.trim()
           ? or(
               ilike(latest.title, pattern),
@@ -399,7 +389,13 @@ export async function listJobs(
           : undefined,
       ),
     )
-    .orderBy(desc(latest.createdAt), desc(latest.version))
+    // Order by the millisecond value the cursor can carry. Postgres stores
+    // microseconds, but a JavaScript Date cannot; ordering on the finer value
+    // would skip rows that share a millisecond with the previous page's last row.
+    .orderBy(
+      sql`date_trunc('milliseconds',${latest.createdAt}) desc`,
+      desc(latest.version),
+    )
     .limit(100);
   const documents = await documentJobs(
     tx,
@@ -407,14 +403,33 @@ export async function listJobs(
     query,
     assigneeUserId,
     staffScoped,
+    before,
   );
   return [...costed.map((j) => ({ ...j, documentOnly: false })), ...documents]
     .sort(
       (a, b) =>
         b.createdAt.getTime() - a.createdAt.getTime() ||
-        b.version.localeCompare(a.version),
+        (b.version > a.version ? 1 : b.version < a.version ? -1 : 0),
     )
     .slice(0, 100);
+}
+
+// Fetch stable keyset pages when computing a complete board or filtered list.
+// The old 100-row limit must never hide an older unpaid or unfinished job.
+export async function listAllJobs(
+  tx: TenantTx,
+  query = "",
+  assigneeUserId?: string,
+) {
+  const rows: Awaited<ReturnType<typeof listJobs>> = [];
+  let before: { at: Date; version: string } | undefined;
+  for (;;) {
+    const batch = await listJobs(tx, query, assigneeUserId, before);
+    rows.push(...batch);
+    if (batch.length < 100) return rows;
+    const last = batch.at(-1)!;
+    before = { at: last.createdAt, version: last.version };
+  }
 }
 
 // Older imported estimates can have no job.costed activity. Read their frozen
@@ -425,6 +440,7 @@ async function documentJobs(
   query = "",
   assignee?: string,
   staffScoped = false,
+  before?: { at: Date; version: string },
 ) {
   const pattern = `%${query
     .trim()
@@ -454,7 +470,15 @@ async function documentJobs(
   const rows = await tx
     .select()
     .from(latest)
-    .orderBy(desc(latest.createdAt), desc(latest.id))
+    .where(
+      before
+        ? sql`(date_trunc('milliseconds',${latest.createdAt}),${latest.id})<(${before.at.toISOString()}::timestamptz,${before.version}::uuid)`
+        : undefined,
+    )
+    .orderBy(
+      sql`date_trunc('milliseconds',${latest.createdAt}) desc`,
+      desc(latest.id),
+    )
     .limit(100);
   return rows.map((v) => ({
     id: v.quoteId,

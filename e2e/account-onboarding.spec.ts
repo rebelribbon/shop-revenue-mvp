@@ -345,11 +345,11 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   ).toBeVisible();
   await page.goto("/automotive?view=authorization");
   await expect(
-    page.getByLabel("Customer authorization terms", { exact: true }),
+    page.getByLabel("Approval wording", { exact: true }),
   ).toHaveValue(reviewedWording);
   await expect(
     page.getByRole("heading", {
-      name: "Document sending is enabled",
+      name: "Customer approval wording",
       exact: true,
     }),
   ).toBeVisible();
@@ -395,9 +395,9 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   await expect(
     page.locator(".workspace-header, #app .app").first(),
   ).toBeVisible();
-  await page.goto("/automotive?view=settings&section=business");
+  await page.goto("/app/settings/business");
   await expect(
-    page.getByRole("textbox", { name: "Business legal name", exact: true }),
+    page.getByRole("textbox", { name: "Legal business name", exact: true }),
   ).toHaveValue(`${shopName} Revised`);
   const fresh = await browser.newContext({ baseURL });
   try {
