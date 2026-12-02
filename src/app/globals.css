@@ -5719,7 +5719,7 @@ main.customer-index-page {
   gap: 8px;
 }
 .inspection-wizard .inspection-choices label {
-  min-height: 44px;
+  min-height: 48px;
 }
 .inspection-wizard .inspection-evidence {
   margin: 8px 0;
@@ -5737,7 +5737,7 @@ main.customer-index-page {
   padding-top: 16px;
 }
 .media-uploader-compact .btn {
-  min-height: 44px;
+  min-height: 48px;
 }
 .media-uploader-compact .muted {
   font-size: 0.83rem;
@@ -5959,7 +5959,7 @@ main.customer-index-page {
 .ro-stage-next > .muted { font-size: .78rem; }
 .ro-stage-next .btn {
   justify-self: start;
-  min-height: 44px;
+  min-height: 48px;
 }
 .ro-stage-next .ro-secondary-link {
   justify-self: start;
@@ -6191,7 +6191,7 @@ main.customer-index-page {
   flex-wrap: wrap;
   gap: 8px;
 }
-.proposal-tracker-actions .btn { min-height: 44px; }
+.proposal-tracker-actions .btn { min-height: 48px; }
 .proposal-customer-preview {
   display: grid;
   gap: 8px;
@@ -6210,7 +6210,7 @@ main.customer-index-page {
   border: 1px solid var(--line);
 }
 .proposal-tracker-tabs button {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px;
   border: 0;
   color: inherit;
@@ -6310,7 +6310,7 @@ main.customer-index-page {
 .ro-work-controls > summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 16px;
   cursor: pointer;
   list-style: none;
@@ -6357,7 +6357,7 @@ main.customer-index-page {
   .ro-mobile-focus .profile-head .muted { font-size: .82rem; line-height: 1.35; }
   .ro-mobile-focus .identifier-with-copy { gap: 8px; }
   .ro-mobile-focus .ro-team-assignment { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
-  .ro-mobile-focus .ro-team-assignment > summary { min-height: 43px; padding: 8px 0; }
+  .ro-mobile-focus .ro-team-assignment > summary { min-height: 48px; padding: 8px 0; }
   .ro-mobile-focus .ro-team-assignment > summary strong { display: none; }
   .ro-mobile-focus .ro-team-assignment small { line-height: 1.35; font-size: .78rem; }
   .ro-mobile-focus .ro-team-manage { font-size: .78rem; }
@@ -6405,7 +6405,7 @@ main.customer-index-page {
   }
   .ro-mobile-focus .ro-stage-next h3 { font-size: 1rem; line-height: 1.32; margin: 0; }
   .ro-mobile-focus .ro-stage-description { display: none; }
-  .ro-mobile-focus .ro-stage-next .btn { width: 100%; min-height: 44px; margin-top: 8px; }
+  .ro-mobile-focus .ro-stage-next .btn { width: 100%; min-height: 48px; margin-top: 8px; }
   .ro-mobile-focus .ro-stage-complete { font-size: .78rem; }
   .ro-mobile-focus .ro-proposal-shortcut { padding: 8px; }
   .ro-mobile-focus .section-tabs {
@@ -6419,12 +6419,12 @@ main.customer-index-page {
   .ro-mobile-focus .section-tabs::-webkit-scrollbar { display: none; }
   .ro-mobile-focus .section-tabs a {
     flex: 0 0 auto;
-    min-height: 40px;
+    min-height: 48px;
     padding: 8px 8px;
     font-size: .8rem;
   }
   .ro-mobile-focus .ro-work-controls { margin: 0; }
-  .ro-mobile-focus .ro-work-controls:not([open]) { min-height: 44px; }
+  .ro-mobile-focus .ro-work-controls:not([open]) { min-height: 48px; }
 }
 
 
@@ -6457,7 +6457,7 @@ main.customer-index-page {
 .ro-pricing-compact-header p { font-size: .73rem; margin: 0 0 8px; }
 .ro-pricing-compact-header > strong { font-size: 1.05rem; white-space: nowrap; }
 .ro-pricing-description { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.ro-pricing-description > summary { cursor: pointer; font-size: .83rem; color: var(--muted); min-height: 40px; padding: 8px 0; }
+.ro-pricing-description > summary { cursor: pointer; font-size: .83rem; color: var(--muted); min-height: 48px; padding: 8px 0; }
 .ro-pricing-description > label { margin-top: 8px; }
 .docs-preview-compact { display: grid; gap: 8px; padding: 16px; }
 .docs-preview-compact p { margin: 0; font-size: .87rem; }
@@ -6467,7 +6467,7 @@ main.customer-index-page {
   .ro-estimate-repair { gap: 8px; padding: 8px; border-radius: 10px; }
   .ro-estimate-repair-head { gap: 8px; align-items: center; }
   .ro-estimate-repair-head h3 { font-size: 1rem; line-height: 1.3; margin: 0; }
-  .ro-estimate-repair-head .btn { padding: 8px 8px; min-height: 40px; font-size: .8rem; }
+  .ro-estimate-repair-head .btn { padding: 8px 8px; min-height: 48px; font-size: .8rem; }
   .ro-estimate-line { padding: 8px; }
   .ro-estimate-line legend { font-size: .85rem; }
   .ro-estimate-part { margin-bottom: 8px; padding-bottom: 8px; }
@@ -6480,7 +6480,7 @@ main.customer-index-page {
   .docs-toolbar h3 { font-size: 1rem; }
   .docs-toolbar p { display: none; }
   .docs-toolbar-actions { gap: 8px; }
-  .docs-toolbar-actions .btn { min-height: 40px; padding: 8px 8px; font-size: .8rem; }
+  .docs-toolbar-actions .btn { min-height: 48px; padding: 8px 8px; font-size: .8rem; }
   .docs-tabs { gap: 0; }
   .docs-tabs button { min-height: 39px; font-size: .81rem; }
   .docs-preview-head { padding: 8px 8px; gap: 8px; }
@@ -6489,7 +6489,7 @@ main.customer-index-page {
   .docs-preview-pane:has(.docs-preview-compact) { min-height: 0; }
   .docs-preview-pane:has(.docs-preview-compact) .docs-preview-head { border-bottom: 0; }
   .docs-preview-compact { padding: 0 8px 8px; }
-  .docs-preview-compact .btn { min-height: 40px; }
+  .docs-preview-compact .btn { min-height: 48px; }
   .docs-doc-select small { font-size: .76rem; }
 }
 
@@ -6541,7 +6541,7 @@ main.customer-index-page {
 .proposal-preparation-head .muted { font-size: .72rem; }
 .proposal-preparation-head h3 { font-size: 1.1rem; margin: 0; }
 .proposal-preparation-head p:last-child { font-size: .86rem; color: var(--muted); }
-.proposal-preparation > .btn { width: 100%; min-height: 46px; }
+.proposal-preparation > .btn { width: 100%; min-height: 48px; }
 .proposal-preparation .notice p { margin: 8px 0 0; }
 .ro-edit-pricing-link {
   display: inline-flex;
@@ -6560,7 +6560,7 @@ main.customer-index-page {
   cursor: pointer;
   font-size: .86rem;
   font-weight: 600;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px;
 }
 .ro-documents-archive > summary::after { content: "  ▾"; color: var(--muted); }
@@ -6578,12 +6578,12 @@ main.customer-index-page {
 .proposal-send-stage-head p { margin: 0; font-size: .85rem; }
 .proposal-send-stage-head p.muted { font-size: .72rem; }
 .proposal-send-stage-head h3 { margin: 0; font-size: 1.1rem; }
-.proposal-send-stage-head > button { width: 100%; min-height: 44px; }
+.proposal-send-stage-head > button { width: 100%; min-height: 48px; }
 .proposal-send-stage .document-sharing > section { display: grid; gap: 8px; }
 .proposal-send-stage .document-sharing h4,
 .proposal-send-stage .document-sharing p { margin: 0; }
 .proposal-send-stage .money-actions { gap: 8px; }
-.proposal-send-stage .money-actions .btn { min-height: 44px; }
+.proposal-send-stage .money-actions .btn { min-height: 48px; }
 .proposal-signed-next {
   display: grid;
   gap: 8px;
@@ -6613,7 +6613,7 @@ main.customer-index-page {
 .inspection-result-section-items li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; font-size: .85rem; }
 .inspection-result-section-items li strong { flex: 0 0 auto; }
 .docs-preview-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
-.docs-preview-head-actions .btn { min-height: 40px; padding: 8px 8px; font-size: .83rem; }
+.docs-preview-head-actions .btn { min-height: 48px; padding: 8px 8px; font-size: .83rem; }
 @media (max-width:700px) {
   .docs-preview-pane { scroll-margin-top: 88px; }
   .docs-preview-head { align-items: start; }
@@ -6704,7 +6704,7 @@ main.customer-index-page {
 }
 .ro-inline-attach-agreement > summary,
 .ro-inline-authorization > summary {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 16px;
   font-size: .85rem;
   font-weight: 600;
@@ -6746,7 +6746,7 @@ main.customer-index-page {
   .ro-inline-proposal .docs-inline-review .docs-paper { padding: 8px; }
   .ro-inline-proposal-send { padding: 8px; }
   .ro-inline-proposal-send .money-actions { display: grid; grid-template-columns: 1fr; }
-  .ro-inline-proposal-send .money-actions .btn { width: 100%; min-height: 44px; }
+  .ro-inline-proposal-send .money-actions .btn { width: 100%; min-height: 48px; }
 }
 
 /* Technician completed an inspection: keep the return action inside the RO,
