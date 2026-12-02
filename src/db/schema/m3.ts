@@ -58,6 +58,9 @@ export type AuthorizationPolicy = {
 };
 export type EstimateSnapshot = {
   title: string;
+  // Lines the customer already approved on the version this one replaces,
+  // unchanged in name and price. Their page starts with these approved.
+  previouslyApprovedLineIds?: string[];
   shopName: string;
   shopBrand?: import("@/lib/shop-workflow").CustomerShopBrand;
   customerName: string;

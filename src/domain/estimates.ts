@@ -258,7 +258,29 @@ export async function freezeEstimate(
           ),
       }
     : null;
+  const priorAuthorization = prior
+    ? (
+        await tx
+          .select({ approvedLineIds: estimateAuthorization.approvedLineIds })
+          .from(estimateAuthorization)
+          .where(
+            and(
+              eq(estimateAuthorization.businessId, tx.businessId),
+              eq(estimateAuthorization.versionId, prior.id),
+            ),
+          )
+          .limit(1)
+      )[0]
+    : undefined;
+  const previouslyApprovedLineIds = priorAuthorization
+    ? keptApprovals(
+        prior!.snapshot.lines,
+        priorAuthorization.approvedLineIds,
+        lines,
+      )
+    : [];
   const snapshot: EstimateSnapshot = {
+    ...(previouslyApprovedLineIds.length ? { previouslyApprovedLineIds } : {}),
     ...(data.concerns ? { concerns: data.concerns } : {}),
     ...(data.mileageIn != null ? { mileageIn: data.mileageIn } : {}),
     ...(inspectionSummary ? { inspection: inspectionSummary } : {}),
@@ -445,6 +467,30 @@ export type PublicEstimate = {
     consentText: string;
   };
 };
+/** New lines identical in name, kind and price to a line the customer
+ * approved last time. A re-priced or new line is left for them to decide. */
+export function keptApprovals(
+  priorLines: EstimateSnapshot["lines"],
+  approvedIds: string[],
+  lines: EstimateSnapshot["lines"],
+): string[] {
+  const pool = priorLines
+    .filter((line) => approvedIds.includes(line.id))
+    .map((line) => ({ line, used: false }));
+  return lines.flatMap((line) => {
+    const match = pool.find(
+      (p) =>
+        !p.used &&
+        p.line.kind === line.kind &&
+        p.line.description === line.description &&
+        p.line.quantity === line.quantity &&
+        p.line.totalCents === line.totalCents,
+    );
+    if (!match) return [];
+    match.used = true;
+    return [line.id];
+  });
+}
 export async function readPublicEstimate(
   token: string,
 ): Promise<PublicEstimate | null> {

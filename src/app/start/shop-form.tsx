@@ -7,11 +7,12 @@ import { advanceOnboarding } from "@/server/actions/onboarding";
 import { useActionHydration } from "@/components/action-hydration";
 import { BillingButton } from "@/components/billing-button";
 import { STARTER_APPROVAL_WORDING } from "@/lib/shop-approval";
+import type { MarkupTier } from "@/lib/shop-workflow";
 const titles = [
   "Business type",
   "Business information",
   "Subscription",
-  "Operating preferences",
+  "Prices & tax",
   "Your team",
   "Customer payments",
 ];
@@ -23,6 +24,7 @@ export function ShopForm({
   approvalReady = false,
   approvalBody,
   profile,
+  partsMarkup = [],
 }: {
   progress: OnboardingProgress;
   step: number;
@@ -30,6 +32,7 @@ export function ShopForm({
   billingReturned?: boolean;
   approvalReady?: boolean;
   approvalBody?: string | null;
+  partsMarkup?: MarkupTier[];
   profile?: {
     taxRateBps: number;
     laborSellRateCents: number;
@@ -43,6 +46,14 @@ export function ShopForm({
   const ready = useActionHydration();
   const d = progress.draft;
   const automotive = d.businessType === "automotive";
+  // One flat markup is what a new shop needs. A tiered matrix set up in
+  // Settings is left alone here.
+  const flatMarkup =
+    partsMarkup.length === 1 && partsMarkup[0].upToCents === null
+      ? partsMarkup[0].markupBps / 100
+      : partsMarkup.length === 0
+        ? ""
+        : null;
   return (
     <section className="card" data-ux-ready={ready}>
       <p className="muted">Step {step} of 6</p>
@@ -223,10 +234,80 @@ export function ShopForm({
           {step === 4 && (
             <>
               <p>
-                Choose the sales tax rate your business uses on invoices. Hourly
-                prices and internal costs below are optional and can be added
-                later.
+                Your prices fill in every estimate automatically. You can change
+                them later in Settings.
               </p>
+              <label htmlFor="setup-labor">
+                What you charge per labor hour ($)
+              </label>
+              <input
+                id="setup-labor"
+                name="laborSellRate"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                max="1000000"
+                step="0.01"
+                defaultValue={
+                  profile?.laborSellRateCents
+                    ? profile.laborSellRateCents / 100
+                    : ""
+                }
+                placeholder="Example: 150"
+                required
+              />
+              <label htmlFor="setup-labor-cost">
+                What a labor hour costs you ($, optional)
+              </label>
+              <p id="setup-cost-help" className="muted">
+                Tech pay per hour. Customers never see it. It powers your profit
+                numbers.
+              </p>
+              <input
+                id="setup-labor-cost"
+                name="laborCostRate"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="1000000"
+                step="0.01"
+                defaultValue={
+                  profile?.laborCostRateCents
+                    ? profile.laborCostRateCents / 100
+                    : ""
+                }
+                placeholder="Example: 35"
+                aria-describedby="setup-cost-help"
+              />
+              {flatMarkup !== null ? (
+                <>
+                  <label htmlFor="setup-markup">
+                    {automotive ? "Parts" : "Materials"} markup on your cost (%,
+                    optional)
+                  </label>
+                  <p id="setup-markup-help" className="muted">
+                    Enter your cost on a part and the customer price fills in.
+                    50% turns a $100 part into $150.
+                  </p>
+                  <input
+                    id="setup-markup"
+                    name="partsMarkupPercent"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max="1000"
+                    step="1"
+                    defaultValue={flatMarkup}
+                    placeholder="Example: 50"
+                    aria-describedby="setup-markup-help"
+                  />
+                </>
+              ) : (
+                <p className="muted">
+                  Parts markup tiers are set in Settings → Estimates &amp;
+                  documents.
+                </p>
+              )}
               <label htmlFor="setup-tax">Sales tax (%)</label>
               <input
                 id="setup-tax"
@@ -296,55 +377,6 @@ export function ShopForm({
                   leave it unchecked and review it in Settings before sending
                   your first estimate.
                 </p>
-              </details>
-              <details>
-                <summary>Optional: hourly prices and internal costs</summary>
-                <p>
-                  These are defaults for pricing and profit estimates. Leave a
-                  rate blank if you have not worked it out yet; blank does not
-                  mean your cost is zero.
-                </p>
-                <label htmlFor="setup-labor">Labor selling rate ($/hour)</label>
-                <p id="setup-labor-help">
-                  What you charge a customer for one hour of labor.
-                </p>
-                <input
-                  id="setup-labor"
-                  name="laborSellRate"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max="1000000"
-                  step="0.01"
-                  defaultValue={
-                    profile?.laborSellRateCents
-                      ? profile.laborSellRateCents / 100
-                      : ""
-                  }
-                  aria-describedby="setup-labor-help"
-                />
-                <label htmlFor="setup-labor-cost">
-                  Labor cost rate ($/hour)
-                </label>
-                <p id="setup-cost-help">
-                  Your internal cost for one hour of labor. Customers never see
-                  this figure.
-                </p>
-                <input
-                  id="setup-labor-cost"
-                  name="laborCostRate"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max="1000000"
-                  step="0.01"
-                  defaultValue={
-                    profile?.laborCostRateCents
-                      ? profile.laborCostRateCents / 100
-                      : ""
-                  }
-                  aria-describedby="setup-cost-help"
-                />
               </details>
             </>
           )}

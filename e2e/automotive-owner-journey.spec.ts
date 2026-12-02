@@ -234,12 +234,7 @@ test("owner uses native controls from appointment through explicit customer deci
   await repairs
     .getByLabel("Final notes (optional)", { exact: true })
     .fill("Road test passed. Brake vibration resolved.");
-  await repairs
-    .getByRole("button", {
-      name: "Finish repairs & notify advisor",
-      exact: true,
-    })
-    .click();
+  await repairs.getByRole("button", { name: /^Finish repairs/ }).click();
   // Finishing moves the RO straight on to invoicing.
   await expect(
     page.getByRole("button", { name: /^Create invoice · \$/ }),

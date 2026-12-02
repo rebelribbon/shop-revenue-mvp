@@ -91,6 +91,8 @@ export function RoStageSummary({
   paymentHref,
   stepWork,
   technicianName,
+  releaseAction,
+  released = false,
 }: {
   inspectionComplete: boolean;
   hasEstimate: boolean;
@@ -113,6 +115,9 @@ export function RoStageSummary({
   // Who the step is waiting on when someone else is the technician.
   technicianName?: string;
   technicianHref?: string;
+  // Paid stage: the release control, shown as this step's action.
+  releaseAction?: ReactNode;
+  released?: boolean;
 }) {
   const waiting = !inspectionComplete && !hasEstimate;
   // A signed estimate was changed (for example, a lower price on declined
@@ -125,7 +130,10 @@ export function RoStageSummary({
     : !hasEstimate || revising
       ? "proposal"
       : (descriptions[stage ?? "draft"]?.step ?? "approval");
-  const active = stages.findIndex((s) => s.id === current);
+  // A released vehicle has finished every step, including payment.
+  const active = released
+    ? stages.length
+    : stages.findIndex((s) => s.id === current);
   const title =
     waiting && !technicianAssigned
       ? "Assign a technician"
@@ -153,20 +161,24 @@ export function RoStageSummary({
           : (descriptions[stage ?? "draft"]?.detail ??
             "Review the customer proposal and response below on this RO.");
   const repairStep = ["ready", "working"].includes(stage ?? "");
-  const shownTitle = revising
-    ? "Send the revised estimate"
-    : repairStep && hasEstimate
-      ? stepWork
-        ? "Do the approved repairs"
-        : `Waiting on ${technicianName ?? "the technician"} to finish repairs`
-      : title;
-  const shownDetail = revising
-    ? "The changes are saved. Review the revised estimate below and send it; the customer approves it again."
-    : repairStep && hasEstimate
-      ? stepWork
-        ? "Mark each repair done, confirm the final check, then finish. The invoice is next."
-        : "You'll get a task when the work is finished and ready to invoice."
-      : detail;
+  const shownTitle = released
+    ? "Vehicle released · job closed"
+    : revising
+      ? "Send the revised estimate"
+      : repairStep && hasEstimate
+        ? stepWork
+          ? "Do the approved repairs"
+          : `Waiting on ${technicianName ?? "the technician"} to finish repairs`
+        : title;
+  const shownDetail = released
+    ? "Payments, the signed estimate and the receipt stay in this RO’s documents."
+    : revising
+      ? "The changes are saved. Review the revised estimate below and send it; the customer approves it again."
+      : repairStep && hasEstimate
+        ? stepWork
+          ? "Mark each repair done, confirm the final check, then finish. The invoice is next."
+          : "You'll get a task when the work is finished and ready to invoice."
+        : detail;
   const nextHref = revising
     ? (reviewHref ?? editHref)
     : waiting && !technicianAssigned
@@ -214,7 +226,9 @@ export function RoStageSummary({
       aria-label="Repair order progress"
     >
       <p className="muted ro-stage-eyebrow">
-        CURRENT STEP · {active + 1} OF {stages.length}
+        {released
+          ? "ALL STEPS DONE"
+          : `CURRENT STEP · ${active + 1} OF ${stages.length}`}
       </p>
       <ol className="ro-progress" aria-label="Service progress">
         {stages.map((step, index) => (
@@ -239,20 +253,35 @@ export function RoStageSummary({
       <div className="ro-stage-next">
         <h3>{shownTitle}</h3>
         <p className="ro-stage-description">{shownDetail}</p>
-        {stepWork && !revising && (waiting || (repairStep && hasEstimate))
-          ? null
-          : stage === "bill" && invoiceAction
-            ? invoiceAction
-            : nextHref && (
-                <Link className="btn primary" href={nextHref}>
-                  {nextLabel}
-                </Link>
-              )}
-        {hasEstimate && !nextHref && stage === "paid" && (
-          <span className="muted ro-stage-complete">
-            Service workflow complete
-          </span>
+        {stepWork &&
+        !revising &&
+        (waiting || (repairStep && hasEstimate)) ? null : stage === "bill" &&
+          invoiceAction ? (
+          invoiceAction
+        ) : stage === "paid" && (releaseAction || released) ? (
+          released ? (
+            <Link className="btn primary" href="/app/jobs">
+              Back to repair orders
+            </Link>
+          ) : (
+            releaseAction
+          )
+        ) : (
+          nextHref && (
+            <Link className="btn primary" href={nextHref}>
+              {nextLabel}
+            </Link>
+          )
         )}
+        {hasEstimate &&
+          !nextHref &&
+          stage === "paid" &&
+          !releaseAction &&
+          !released && (
+            <span className="muted ro-stage-complete">
+              Service workflow complete
+            </span>
+          )}
       </div>
       {stepWork && !revising && (waiting || (repairStep && hasEstimate)) && (
         <div className="ro-stage-work" id="ro-stage-work">

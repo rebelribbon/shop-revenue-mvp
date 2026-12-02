@@ -6841,3 +6841,11 @@ main.customer-index-page {
 /* Cancel stays at the very bottom of the RO, away from the next step. */
 .ro-cancel { margin-top: 32px; }
 .ro-requote h3 { margin-top: 0; }
+
+.typed-signature {
+  font-family: "Brush Script MT", "Segoe Script", cursive;
+  font-size: 2rem;
+  border-bottom: 1px solid currentColor;
+  padding: 8px 0;
+  margin: 8px 0 16px;
+}

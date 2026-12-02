@@ -170,7 +170,12 @@ export function PageActions() {
     !fallback ||
     pathname === "/" ||
     pathname.startsWith("/demo/") ||
-    pathname.startsWith("/desktop-demo")
+    pathname.startsWith("/desktop-demo") ||
+    // Customers on a shop's link have no account; a sign-in button there
+    // only confuses them once they finish.
+    /^\/(packet|estimate|invoice|sign|c|book|payment-return)(\/|$)/.test(
+      pathname,
+    )
   )
     return null;
   const href =

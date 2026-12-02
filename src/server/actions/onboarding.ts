@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { getShopWorkflow, saveShopWorkflow } from "@/domain/shop-workflow";
 import { z } from "zod";
 import { withTenant } from "@/db/tenant";
 import {
@@ -152,14 +153,20 @@ export async function advanceOnboarding(
         .min(0)
         .max(20)
         .parse(form.get("taxPercent"));
-      const laborSellRate =
-        String(form.get("laborSellRate") ?? "").trim() === ""
+      const laborSellRate = z.coerce
+        .number({ message: "Enter what you charge per labor hour." })
+        .positive("Enter what you charge per labor hour.")
+        .max(1000000)
+        .parse(String(form.get("laborSellRate") ?? "").trim() || undefined);
+      const markupRaw = String(form.get("partsMarkupPercent") ?? "").trim();
+      const markupPercent =
+        markupRaw === ""
           ? undefined
           : z.coerce
               .number()
-              .min(0)
-              .max(1000000)
-              .parse(form.get("laborSellRate"));
+              .min(0, "Markup can’t be negative.")
+              .max(1000)
+              .parse(markupRaw);
       const laborCostRate =
         String(form.get("laborCostRate") ?? "").trim() === ""
           ? undefined
@@ -184,10 +191,7 @@ export async function advanceOnboarding(
             region: p.region,
             postalCode: p.postalCode,
             taxRateBps: Math.round(taxPercent * 100),
-            laborSellRateCents:
-              laborSellRate === undefined
-                ? undefined
-                : Math.round(laborSellRate * 100),
+            laborSellRateCents: Math.round(laborSellRate * 100),
             laborCostRateCents:
               laborCostRate === undefined
                 ? undefined
@@ -196,6 +200,23 @@ export async function advanceOnboarding(
             laborTaxableDefault: form.get("laborTaxableDefault") === "on",
             taxConfirmed: form.get("taxConfirmed") === "on",
           });
+          if (markupPercent !== undefined) {
+            const workflow = await getShopWorkflow(tx);
+            const flat =
+              workflow.partsMarkup.length === 0 ||
+              (workflow.partsMarkup.length === 1 &&
+                workflow.partsMarkup[0].upToCents === null);
+            if (flat)
+              await saveShopWorkflow(tx, meta, {
+                ...workflow,
+                partsMarkup: [
+                  {
+                    upToCents: null,
+                    markupBps: Math.round(markupPercent * 100),
+                  },
+                ],
+              });
+          }
           if (form.get("authorizationConfirmed") === "on") {
             await enableShopAuthorization(tx, meta, {
               body: String(form.get("authorizationBody") ?? ""),

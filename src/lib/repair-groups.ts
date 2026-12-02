@@ -34,14 +34,20 @@ export function repairGroups<T extends Line>(lines: T[]): RepairGroup<T>[] {
     const id = parent?.id ?? line.id;
     groups.set(id, [...(groups.get(id) ?? []), line]);
   }
-  return [...groups.entries()].map(([id, grouped]) => ({
-    id,
-    lines: grouped,
-    label:
-      grouped.find((line) => line.kind === "labor")?.description ??
-      grouped[0].description,
-    totalCents: grouped.reduce((total, line) => total + line.totalCents, 0),
-  }));
+  // Order repairs by where their labor line sits, not by whichever part
+  // happened to be saved first, so the customer's request stays on top.
+  const position = (grouped: T[]) =>
+    lines.indexOf(grouped.find((line) => line.kind === "labor") ?? grouped[0]);
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => position(a) - position(b))
+    .map(([id, grouped]) => ({
+      id,
+      lines: grouped,
+      label:
+        grouped.find((line) => line.kind === "labor")?.description ??
+        grouped[0].description,
+      totalCents: grouped.reduce((total, line) => total + line.totalCents, 0),
+    }));
 }
 
 /** The part's own name, without its repair name in front. */
