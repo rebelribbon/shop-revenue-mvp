@@ -225,16 +225,22 @@ test("solo shop owner can create and inspect an RO without assigning separate st
       response.request().postData()?.includes('"media.finish"') === true,
     { timeout: 30_000 },
   );
-  await upload.setInputFiles({
-    name: "diagnostic-evidence.png",
-    mimeType: "image/png",
-    buffer: png,
-  });
+  const unsaved = page.locator('textarea[name="symptoms"]');
+  await unsaved.fill("Unsaved diagnostic notes survive photo uploads.");
+  await upload.setInputFiles([
+    { name: "diagnostic-evidence.png", mimeType: "image/png", buffer: png },
+    { name: "second-evidence.png", mimeType: "image/png", buffer: png },
+  ]);
   const storedMedia = await finishUpload;
-  // The successful upload immediately navigates. The response body is
-  // intentionally gone by then; assert status and persisted rendered pixels.
   expect(storedMedia.status()).toBe(200);
-  await expect(page).toHaveURL(/tab=media/, { timeout: 30_000 });
+  await expect(
+    page.locator(".transfer-row").filter({ hasText: "Saved to RO" }),
+  ).toHaveCount(2, { timeout: 30_000 });
+  await expect(page).toHaveURL(/tab=diagnosis/);
+  await expect(unsaved).toHaveValue(
+    "Unsaved diagnostic notes survive photo uploads.",
+  );
+  await page.goto(`/automotive?ro=${ro.id}&tab=media`);
 
   // Only media actually persisted on this RO should appear after refresh.
   await page.reload();
@@ -516,19 +522,17 @@ test("owner completes inspected RO through actual customer signature, repairs, i
     await customerPage.getByRole("button", { name: /Next: / }).click();
     checkpoint("portal reached repair decisions");
 
-    // The current customer UI presents an explicit grouped repair decision.
-    // Its individual part/labor radios are intentionally hidden in a closed
-    // details panel, so choose the visible "Approve this repair" control.
-    for (let step = 0; step < 5; step++) {
-      for (const control of await customerPage
-        .getByRole("button", { name: "Approve this repair", exact: true })
-        .all())
-        await control.click();
-      const next = customerPage.getByRole("button", { name: /^Next: / });
-      if (!(await next.count())) break;
-      await expect(next).toBeEnabled();
-      await next.click();
-    }
+    // Bulk approval is an explicit customer choice and never signs for them.
+    await expect(
+      customerPage.getByRole("button", { name: /^Next: / }),
+    ).toBeDisabled();
+    await customerPage
+      .getByRole("button", { name: /^Approve all items/ })
+      .click();
+    await expect(
+      customerPage.getByRole("button", { name: /^Next: / }),
+    ).toBeEnabled();
+    await customerPage.getByRole("button", { name: /^Next: / }).click();
     await expect(
       customerPage.getByRole("heading", {
         name: "4. Review your decisions and sign",
@@ -945,47 +949,25 @@ test("new RO keeps the visit details when adding a customer and vehicle", async 
   await page
     .getByRole("button", { name: "+ New repair order", exact: true })
     .click();
-  let modal = page.getByRole("dialog");
+  const modal = page.getByRole("dialog");
   await modal
     .getByLabel("Customer concerns / reason for visit", { exact: true })
     .fill("Oil service and check a vibration.");
   await modal.getByLabel("Mileage in", { exact: true }).fill("71234");
-  await modal
-    .getByRole("button", { name: "+ Add a new customer", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
-  await modal.locator('input[name="name"]').fill(`First use ${marker}`);
-  // Customer contact details are optional until an estimate needs to be emailed.
-  await modal
-    .getByRole("button", { name: "Create customer", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
+  await modal.getByLabel("Add a new customer here", { exact: true }).check();
+  await modal.getByLabel("First name", { exact: true }).fill("First use");
+  await modal.getByLabel("Last name", { exact: true }).fill(marker);
+  // The same form keeps the visit details; no intermediate record is created.
   await expect(
     modal.getByLabel("Customer concerns / reason for visit", { exact: true }),
   ).toHaveValue("Oil service and check a vibration.");
   await expect(modal.getByLabel("Mileage in", { exact: true })).toHaveValue(
     "71234",
   );
-  await expect(
-    modal.locator('select[name="customer"] option:checked'),
-  ).toHaveText(`First use ${marker}`);
-  await modal
-    .getByRole("button", { name: "+ Add a new vehicle", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
   await modal.getByLabel("Year", { exact: true }).fill("2020");
   await modal.getByLabel("Make", { exact: true }).fill("Honda");
   await modal.getByLabel("Model", { exact: true }).fill("Accord");
-  await modal
-    .getByRole("button", { name: "Save vehicle", exact: true })
-    .click();
-  modal = page.getByRole("dialog");
-  await expect(
-    modal.getByLabel("Customer concerns / reason for visit", { exact: true }),
-  ).toHaveValue("Oil service and check a vibration.");
-  await expect(
-    modal.locator('select[name="vehicle"] option:checked'),
-  ).toHaveText("2020 Honda Accord");
+  await auditUX(page);
   await modal
     .getByRole("button", { name: "Create RO & assign work", exact: true })
     .click();
@@ -1085,4 +1067,71 @@ test("Automotive owners reach money tools and return to the approved workspace",
   await expect(page).toHaveURL(/\/automotive\?view=reports/);
   await expect(page.locator("#app .app")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("quick and skipped checklists keep their scope visible in the technician workspace", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  for (const mode of ["quick", "skip"]) {
+    const response = await page.request.post("/automotive/actions", {
+      data: {
+        operation: "ro.checkin",
+        clientRequestId: randomUUID(),
+        payload: {
+          newCustomer: {
+            firstName: "Scope",
+            lastName: randomUUID().slice(0, 8),
+          },
+          newVehicle: { year: 2020, make: "Honda", model: "Civic" },
+          mileageIn: 80000,
+          concerns: "Diagnose a noise",
+          technicianUserId: "",
+          inspectionMode: mode,
+        },
+      },
+    });
+    const body = await response.json();
+    expect(body.ok, JSON.stringify(body)).toBe(true);
+    const id = body.data.id;
+    await page.goto(`/automotive?ro=${id}&tab=diagnosis`);
+    await page.evaluate('ui.tab="inspection";render();');
+    await expect(
+      page.getByRole("heading", {
+        name:
+          mode === "quick"
+            ? "Quick 10-point vehicle inspection"
+            : "Diagnosis only — checklist skipped",
+        exact: true,
+      }),
+    ).toBeVisible();
+    if (mode === "quick") {
+      await expect(page.locator(".tech-section-label")).toContainText(
+        "0 / 10 checked",
+      );
+      // Queue two changes without waiting for the first network response.
+      await page.evaluate(
+        'Promise.all([setTechCheck(ui.selectedRo,"0-0","good"),setTechCheck(ui.selectedRo,"0-1","watch")])',
+      );
+      await expect(page.locator(".tech-section-label")).toContainText(
+        "2 / 10 checked",
+      );
+      await page.reload();
+      await page.evaluate('ui.tab="inspection";render();');
+      await expect(page.locator(".tech-section-label")).toContainText(
+        "2 / 10 checked",
+      );
+    } else {
+      await expect(page.locator(".tech-check")).toHaveCount(0);
+      await expect(
+        page.getByText(/other components were not assessed/),
+      ).toBeVisible();
+    }
+    await expect(
+      page.getByRole("button", {
+        name: "Submit inspection → Notify advisor",
+        exact: true,
+      }),
+    ).toBeDisabled();
+  }
 });

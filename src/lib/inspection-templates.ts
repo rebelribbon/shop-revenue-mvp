@@ -5,6 +5,21 @@ import { inspectionPoints } from "./vehicle-inspection";
 import { approvedAutomotivePoints } from "./approved-automotive-inspection";
 
 export type InspectionStatus = "good" | "watch" | "fix" | "na" | "unchecked";
+export type InspectionTemplateVersion =
+  "approved-2026" | "quick-2026" | "skip-2026";
+// Stable approved keys: a quick inspection never claims to cover the omitted points.
+const QUICK_KEYS = new Set([
+  "0-0",
+  "0-1",
+  "0-4",
+  "1-4",
+  "2-0",
+  "2-1",
+  "2-4",
+  "3-0",
+  "3-1",
+  "3-4",
+]);
 export type InspectionAssessment = {
   diagnosis: string;
   bay: string;
@@ -51,20 +66,26 @@ const HOME = [
 
 export function inspectionTemplate(
   businessType: string,
-  version?: "approved-2026" | null,
+  version?: InspectionTemplateVersion | null,
 ): InspectionItem[] {
-  if (isAutomotive(businessType) && version === "approved-2026")
-    return approvedAutomotivePoints.map((item) => ({
-      key: item.key,
-      label: item.label,
-      section: item.section,
-      hint: item.hint,
-      status: "unchecked",
-      note: "",
-      recommendedWork: "",
-      hoursHundredths: 100,
-      addedToJob: false,
-    }));
+  if (isAutomotive(businessType) && version === "skip-2026") return [];
+  if (
+    isAutomotive(businessType) &&
+    (version === "approved-2026" || version === "quick-2026")
+  )
+    return approvedAutomotivePoints
+      .filter((item) => version !== "quick-2026" || QUICK_KEYS.has(item.key))
+      .map((item) => ({
+        key: item.key,
+        label: item.label,
+        section: item.section,
+        hint: item.hint,
+        status: "unchecked",
+        note: "",
+        recommendedWork: "",
+        hoursHundredths: 100,
+        addedToJob: false,
+      }));
   const list = isAutomotive(businessType)
     ? AUTO
     : businessType === "hvac"

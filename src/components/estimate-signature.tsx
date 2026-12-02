@@ -22,7 +22,7 @@ const wheels = { lf: "LF", rf: "RF", lr: "LR", rr: "RR", spare: "Spare" };
 type Step = "request" | "inspection" | "recommended" | "sign";
 const stepTitle: Record<Step, string> = {
   request: "Your visit & diagnosis",
-  inspection: "40-point inspection",
+  inspection: "Inspection summary",
   recommended: "Choose repairs",
   sign: "Authorization & signature",
 };
@@ -103,6 +103,14 @@ export function EstimateSignature({
       ? ["request", "inspection", "recommended", "sign"]
       : [];
   const [stepIndex, setStepIndex] = useState(0);
+  const titleFor = (step: Step) =>
+    step !== "inspection"
+      ? stepTitle[step]
+      : s.inspection?.checklistMode === "skip"
+        ? "Diagnosis only"
+        : s.inspection?.checklistMode === "quick"
+          ? "Quick 10-point inspection"
+          : "40-point inspection";
   const stepHeading = useRef<HTMLParagraphElement>(null);
   const previousStep = useRef(stepIndex);
   useLayoutEffect(() => {
@@ -133,6 +141,27 @@ export function EstimateSignature({
   const totals = estimateTotals(approved, s.taxBps);
   const fullTotals = estimateTotals(s.lines, s.taxBps);
   const complete = s.lines.every((l) => choices[l.id] !== undefined);
+  const approveAll = (
+    <div className="card">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          setChoices(
+            Object.fromEntries(
+              s.lines.map((line) => [line.id, "approve" as const]),
+            ),
+          )
+        }
+      >
+        Approve all items — {money(fullTotals.totalCents)}
+      </button>
+      <p className="muted">
+        Sets every item to Approve. You can change individual choices before
+        signing. This button does not sign or submit your authorization.
+      </p>
+    </div>
+  );
   const drawnValid = signature.some((stroke) => stroke.length >= 2);
   const typedValid = typedName.trim().length >= 2;
   const validSignature = useTyped ? typedValid : drawnValid;
@@ -316,7 +345,7 @@ export function EstimateSignature({
           setStepIndex(stepIndex + 1);
         }}
       >
-        Next: {stepTitle[steps[stepIndex + 1]]}
+        Next: {titleFor(steps[stepIndex + 1])}
       </button>
       {!stepDone && <p>Approve or decline each item to continue.</p>}
     </div>
@@ -368,7 +397,7 @@ export function EstimateSignature({
       <fieldset className="hydration-fields" disabled={!ready}>
         {step && (
           <p ref={stepHeading} tabIndex={-1} className="estimate-step-count">
-            Step {stepIndex + 1} of {steps.length}: {stepTitle[step]}
+            Step {stepIndex + 1} of {steps.length}: {titleFor(step)}
           </p>
         )}
         {step && (
@@ -379,7 +408,7 @@ export function EstimateSignature({
                 aria-current={i === stepIndex ? "step" : undefined}
                 className={i < stepIndex ? "done" : undefined}
               >
-                {stepTitle[x]}
+                {titleFor(x)}
               </li>
             ))}
           </ol>
@@ -416,33 +445,50 @@ export function EstimateSignature({
         {step === "inspection" && (
           <section aria-label="One-page inspection overview">
             <h2>2. Your inspection at a glance</h2>
+            {s.inspection?.checklistMode === "skip" && (
+              <p className="notice">
+                The shop recorded a diagnosis only. The vehicle inspection
+                checklist was skipped; other components were not assessed.
+              </p>
+            )}
+            {s.inspection?.checklistMode === "quick" && (
+              <p className="notice">
+                The shop performed a quick 10-point inspection. Components
+                outside this checklist were not assessed.
+              </p>
+            )}
             {s.inspection && (
               <>
-                <p className="estimate-inspection-counts">
-                  <span className="insp-count is-good">
-                    {s.inspection.goodCount} of {s.inspection.checkedCount}{" "}
-                    checked items look good
-                  </span>
-                  {s.inspection.findings.some((f) => f.status === "fix") && (
-                    <span className="insp-count is-fix">
-                      {
-                        s.inspection.findings.filter((f) => f.status === "fix")
-                          .length
-                      }{" "}
-                      need attention now
+                {s.inspection.checklistMode !== "skip" && (
+                  <p className="estimate-inspection-counts">
+                    <span className="insp-count is-good">
+                      {s.inspection.goodCount} of {s.inspection.checkedCount}{" "}
+                      checked items look good
                     </span>
-                  )}
-                  {s.inspection.findings.some((f) => f.status === "watch") && (
-                    <span className="insp-count is-watch">
-                      {
-                        s.inspection.findings.filter(
-                          (f) => f.status === "watch",
-                        ).length
-                      }{" "}
-                      service soon
-                    </span>
-                  )}
-                </p>
+                    {s.inspection.findings.some((f) => f.status === "fix") && (
+                      <span className="insp-count is-fix">
+                        {
+                          s.inspection.findings.filter(
+                            (f) => f.status === "fix",
+                          ).length
+                        }{" "}
+                        need attention now
+                      </span>
+                    )}
+                    {s.inspection.findings.some(
+                      (f) => f.status === "watch",
+                    ) && (
+                      <span className="insp-count is-watch">
+                        {
+                          s.inspection.findings.filter(
+                            (f) => f.status === "watch",
+                          ).length
+                        }{" "}
+                        service soon
+                      </span>
+                    )}
+                  </p>
+                )}
                 {!!s.inspection.checks?.length && (
                   <details className="estimate-full-inspection">
                     <summary>
@@ -506,6 +552,7 @@ export function EstimateSignature({
           <section aria-label="Choose the work to authorize">
             <h2>3. Choose the work you want done</h2>
             <p>Approve or decline each repair.</p>
+            {approveAll}
             {requested.length > 0 && (
               <section aria-label="Originally requested services">
                 <h3>Work you originally requested</h3>
@@ -573,7 +620,12 @@ export function EstimateSignature({
                 for you.
               </p>
             )}
-            {!step && decide(s.lines)}
+            {!step && (
+              <>
+                {approveAll}
+                {decide(s.lines)}
+              </>
+            )}
             <section
               className="card estimate-authorization-summary"
               aria-label="Customer-approved work total"

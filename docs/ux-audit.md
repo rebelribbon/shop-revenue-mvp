@@ -220,3 +220,13 @@ shop timezone. Today and the initial calendar month are computed on the server
 from the same local date. Report dates are formatted as calendar dates. Regression
 coverage includes UTC midnight, daylight saving, custom wording saved during setup,
 and reaching money tools and returning to the approved workspace at phone sizes.
+
+
+### December 2026 workflow follow-up
+
+- Approved HTML fixtures remain byte-for-byte unchanged. Live behavior keeps the same shell and five primary destinations.
+- Automotive check-in can collect a new customer, vehicle and RO on one labelled form; the server commits them and assignments atomically. Validation retains the entered form. Duplicate contacts keep the existing warning.
+- New ROs freeze Full (40), Quick (10), or diagnosis-only scope. All included checkpoints start unchecked. Quick/skip disclosures follow the frozen estimate; changing the shop default cannot rewrite old work.
+- Multi-photo uploads resize decodable images to at most 1600px, upload with per-file progress/retry, and preserve the active form. Unsupported HEIC decoding falls back to the original with the existing size/type limits. Uploaded media remains private until advisor selection.
+- Bridge validation uses inline alerts. Customer bulk approval is an explicit button that only sets decisions; it never signs or submits.
+- Validation: lint/type/format, immutable fixture hashes, atomic rollback/idempotency and scope tests, and phone/desktop browser regression checks are required before release. Chromium checks do not establish real-device or full WCAG certification.

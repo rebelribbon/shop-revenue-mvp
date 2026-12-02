@@ -1,5 +1,8 @@
 "use server";
-import { z } from "zod";
+import { checkInInput } from "@/lib/check-in-input";
+import { normalizeEmail, normalizePhone } from "@/lib/normalize";
+import { createCustomer, createVehicle } from "@/domain/customers";
+import { getInspectionMediaRequirements } from "@/domain/inspection-media-settings";
 import { assignJob } from "@/domain/assignments";
 import { currentMemberRole } from "@/domain/membership";
 import { prepareHandoffPing, sendHandoffPing } from "@/domain/handoff-pings";
@@ -13,34 +16,58 @@ import { defineShopAction } from "./define";
 // labor and prices come later, when the estimate is built.
 export const checkInAction = defineShopAction({
   name: "checkInVehicle",
-  input: z.object({
-    customerId: z.uuid(),
-    vehicleId: z.uuid(),
-    mileageIn: z.number().int().min(0).max(3000000).nullable(),
-    concerns: z.string().trim().min(1).max(2000),
-    technicianUserId: z.uuid().nullable(),
-    approvedInspection: z.boolean().optional(),
-    sourceRecoveryItemId: z.uuid().optional(),
-    sourceContactActivityId: z.uuid().optional(),
-    sourceAppointmentId: z.uuid().optional(),
-  }),
+  input: checkInInput,
   run: async ({ tx, meta }, i) => {
     if (i.sourceAppointmentId)
       await lockAppointmentForCheckIn(tx, i.sourceAppointmentId);
     // Check-in must assign an advisor before the inspection-first RO is saved.
     // One-person owner shops can own the advisor and technician roles at once.
-    const advisorUserId = tx.actor.type === "user" ? tx.actor.id : null;
+    const advisorUserId =
+      i.advisorUserId ?? (tx.actor.type === "user" ? tx.actor.id : null);
     const owner = (await currentMemberRole(tx)) === "owner";
+    // Customer, vehicle, assignments and RO all commit in the same transaction.
+    // Duplicate-contact checks and membership permissions remain in the domain.
+    const customerId = i.newCustomer
+      ? (
+          await createCustomer(tx, meta, {
+            firstName: i.newCustomer.firstName,
+            lastName: i.newCustomer.lastName,
+            email: i.newCustomer.email
+              ? normalizeEmail(i.newCustomer.email)
+              : null,
+            phoneE164: i.newCustomer.phone
+              ? normalizePhone(i.newCustomer.phone)
+              : null,
+            assignedUserId: advisorUserId ?? undefined,
+          })
+        ).id
+      : i.customerId!;
+    const vehicleId = i.newVehicle
+      ? (
+          await createVehicle(tx, meta, {
+            ...i.newVehicle,
+            customerId,
+            mileage: i.mileageIn,
+          })
+        ).id
+      : i.vehicleId!;
+    const mode =
+      i.inspectionMode ??
+      (await getInspectionMediaRequirements(tx)).checklistMode;
+    const inspectionTemplateVersion =
+      mode === "quick"
+        ? "quick-2026"
+        : mode === "skip"
+          ? "skip-2026"
+          : "approved-2026";
     const job = await createJob(tx, {
       advisorUserId: advisorUserId ?? undefined,
-      customerId: i.customerId,
-      vehicleId: i.vehicleId,
+      customerId,
+      vehicleId,
       title: checkInTitle(i.concerns),
       // Estimate pricing waits for the technician's inspection.
       inspectionFirst: true,
-      ...(i.approvedInspection
-        ? { inspectionTemplateVersion: "approved-2026" as const }
-        : {}),
+      ...(i.approvedInspection ? { inspectionTemplateVersion } : {}),
       mileageIn: i.mileageIn,
       concerns: i.concerns,
       sourceRecoveryItemId: i.sourceRecoveryItemId,
@@ -52,7 +79,8 @@ export const checkInAction = defineShopAction({
     // createJob records the advisor and customer ownership atomically.
     // When no technician was selected, the owner becomes their own tech.
     const technicianUserId =
-      i.technicianUserId ?? (owner ? advisorUserId : null);
+      i.technicianUserId ??
+      (owner && tx.actor.type === "user" ? tx.actor.id : null);
     const assigned = technicianUserId
       ? await assignJob(tx, meta, {
           jobId: job.id,

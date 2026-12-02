@@ -18,8 +18,9 @@ export default async function InspectionSettingsPage() {
       <Link href="/app/settings">← Settings</Link>
       <h1>Inspection requirements</h1>
       <p className="muted">
-        Technicians still record every inspection result. Photos are only
-        requested for Caution or Fail findings. Both requirements start off.
+        Choose the default for new automotive repair orders. Existing repair
+        orders keep their checklist. Every selected checkpoint starts as not
+        checked.
       </p>
       {session.role === "owner" ? (
         <div className="card">
@@ -28,6 +29,24 @@ export default async function InspectionSettingsPage() {
             submitLabel="Save inspection requirements"
             successText="Inspection requirements saved."
           >
+            <label>
+              Default checklist
+              <select
+                name="checklistMode"
+                defaultValue={settings.checklistMode}
+              >
+                <option value="full">Full inspection — 40 points</option>
+                <option value="quick">Quick inspection — 10 points</option>
+                <option value="skip">
+                  Diagnosis only — skip the checklist
+                </option>
+              </select>
+            </label>
+            <p className="muted">
+              Advisors can choose a different checklist at check-in. A skipped
+              checklist is disclosed to the customer and still requires a
+              technician diagnosis.
+            </p>
             <label>
               <input
                 type="checkbox"

@@ -12,6 +12,7 @@ import { getBusinessProfile } from "@/domain/business-profile";
 import { canManageTeam, listTeam } from "@/domain/membership";
 import { loadJobWorkflows } from "@/domain/job-workflow";
 import { getInspection } from "@/domain/inspections";
+import { getInspectionMediaRequirements } from "@/domain/inspection-media-settings";
 import { getTechnicianRepairs } from "@/domain/technician-repairs";
 import { activity } from "@/db/schema";
 import { listMedia } from "@/domain/job-media";
@@ -105,6 +106,7 @@ async function renderWorkspace(request: Request) {
       const profile = await getBusinessProfile(tx);
       if (!isAutomotive(profile?.businessType ?? "automotive")) return null;
       const timezone = profile.timezone;
+      const inspectionSettings = await getInspectionMediaRequirements(tx);
       const today = localDateKey(new Date(), timezone);
       const localDay = (date: Date) => localDateKey(date, timezone);
       const localTime = (date: Date) => localTimeKey(date, timezone);
@@ -420,8 +422,10 @@ async function renderWorkspace(request: Request) {
                   ? "customer"
                   : m.tag === "after"
                     ? "repair"
-                    : "diagnosis",
-              checkId: "",
+                    : m.inspectionItemKey
+                      ? "inspection"
+                      : "diagnosis",
+              checkId: m.inspectionItemKey ?? "",
               name:
                 m.caption ??
                 (m.mediaType === "video"
@@ -569,6 +573,7 @@ async function renderWorkspace(request: Request) {
               })),
             lines,
             media,
+            inspectionMode: inspection?.checklistMode ?? "full",
             inspectionItems: checklist,
             inspectionAssessment: assessment,
             authorizationRecords: technician
@@ -776,6 +781,7 @@ async function renderWorkspace(request: Request) {
         onboarding: setupInProgress ? { step: setup!.step } : null,
         report,
         isLive: true,
+        inspectionSettings,
         authorizationPolicyReady: !!approvedAuthorization,
         authorizationPolicyBody: approvedAuthorization?.body ?? null,
         starterApprovalWording: STARTER_APPROVAL_WORDING,

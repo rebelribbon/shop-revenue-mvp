@@ -32,7 +32,7 @@ const itemSchema = z.object({
   hoursHundredths: z.number().int().min(0).max(100000).default(100),
   addedToJob: z.boolean().default(false),
 });
-export const inspectionItems = z.array(itemSchema).min(1).max(60);
+export const inspectionItems = z.array(itemSchema).max(60);
 export const inspectionAssessmentInput = z.object({
   diagnosis: z.string().trim().max(4000),
   bay: z.string().trim().max(120),
@@ -58,7 +58,7 @@ export async function getInspection(tx: TenantTx, jobId: string) {
     );
   // Only new approved Automotive check-ins use the 8×5 checklist. Already
   // persisted legacy inspection data is never silently remapped by index.
-  const job = row ? null : await getJob(tx, jobId);
+  const job = await getJob(tx, jobId);
   const parsedJob = job ? jobInput.safeParse(job.data) : null;
   const version = parsedJob?.success
     ? parsedJob.data.inspectionTemplateVersion
@@ -95,6 +95,12 @@ export async function getInspection(tx: TenantTx, jobId: string) {
         : null,
   };
   return {
+    checklistMode:
+      version === "skip-2026"
+        ? ("skip" as const)
+        : version === "quick-2026"
+          ? ("quick" as const)
+          : ("full" as const),
     saved: !!row,
     complete: !!row?.completedAt,
     items,

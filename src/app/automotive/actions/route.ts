@@ -402,8 +402,16 @@ export async function POST(request: Request) {
         result = await checkInAction({
           approvedInspection: true,
           clientRequestId,
-          customerId: id(payload.customerId),
-          vehicleId: id(payload.vehicleId),
+          customerId: id(payload.customerId) || undefined,
+          vehicleId: id(payload.vehicleId) || undefined,
+          ...(payload.newCustomer ? { newCustomer: payload.newCustomer } : {}),
+          ...(payload.newVehicle ? { newVehicle: payload.newVehicle } : {}),
+          ...(id(payload.advisorUserId)
+            ? { advisorUserId: id(payload.advisorUserId) }
+            : {}),
+          ...(payload.inspectionMode
+            ? { inspectionMode: payload.inspectionMode }
+            : {}),
           mileageIn: numberOrNull(payload.mileageIn),
           concerns: value(payload.concerns),
           technicianUserId: id(payload.technicianUserId) || null,

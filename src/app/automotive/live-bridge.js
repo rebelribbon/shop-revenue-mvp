@@ -2,17 +2,31 @@
 
 /* This adapter is the only mutable surface of the approved HTML shell.
    The live app never uses the prototype's browser storage or simulated actions. */
-const liveWrite = async (operation, payload) => {
+// Validation stays beside the active form and never clears its inputs.
+function showInlineMessage(message) {
+  const host = document.querySelector('[role="dialog"] form') || document.querySelector('[role="dialog"] .modal-body') || document.querySelector('#content') || document.querySelector('#app');
+  if (!host) return;
+  let notice = host.querySelector(':scope > .live-form-error');
+  if (!notice) {
+    notice = document.createElement("p");
+    notice.className = "notice live-form-error span";
+    notice.setAttribute("role", "alert");
+    host.prepend(notice);
+  }
+  notice.textContent = String(message);
+  notice.scrollIntoView({block:"nearest"});
+}
+const liveWrite = async (operation, payload, requestId) => {
   const r = await fetch("/automotive/actions", {
     method: "POST",
     credentials: "same-origin",
     headers: {"content-type": "application/json", "accept": "application/json"},
-    body: JSON.stringify({operation, payload, clientRequestId: crypto.randomUUID()})
+    body: JSON.stringify({operation, payload, clientRequestId: requestId || crypto.randomUUID()})
   });
   if (!r.headers.get("content-type")?.includes("application/json"))
     throw new Error("Your session may have expired. Please sign in again.");
   const value = await r.json();
-  if (!value.ok) throw new Error(value.error?.message || "Unable to save this change.");
+  if (!value.ok) throw new Error([value.error?.message || "Unable to save this change.", ...Object.values(value.error?.fields||{})].join(" "));
   return value.data;
 };
 const lastName = (name) => {
@@ -22,7 +36,7 @@ const lastName = (name) => {
 const putCustomer = async (form, id) => {
   const f = formData(form);
   const names = lastName(f.name);
-  if (!names[0]) return alert("Enter the customer's name.");
+  if (!names[0]) return showInlineMessage("Enter the customer's name.");
   const payload = {firstName:names[0], lastName:names[1], phone:String(f.phone || ""), email:String(f.email || ""), addressLine1:String(f.address || ""), notes:String(f.notes || ""), assignedUserId:String(f.advisor || data.actor)};
   try {
     if (id) {payload.customerId=id; await liveWrite("customer.update", payload);}
@@ -33,7 +47,7 @@ const putCustomer = async (form, id) => {
       return;
     }
     window.location.reload();
-  } catch(e) { alert(e.message || "Customer not saved."); }
+  } catch(e) { showInlineMessage(e.message || "Customer not saved."); }
 };
 saveCustomer = putCustomer;
 saveVehicle = async (form) => {
@@ -46,30 +60,32 @@ saveVehicle = async (form) => {
     });
     if(returnToCheckIn("vehicle", {id:made.id,customer:String(f.customer),year:Number(f.year),make:String(f.make),model:String(f.model),mileage:Number(f.mileage||0),vin:String(f.vin||""),plate:String(f.plate||"")}))return;
     window.location.assign("/automotive?vehicle=" + encodeURIComponent(made.id));
-  } catch(e) {alert(e.message || "Vehicle not saved.");}
+  } catch(e) {showInlineMessage(e.message || "Vehicle not saved.");}
 };
 createRo = async (form) => {
   const f=formData(form);
-  if (!f.customer || !f.vehicle) return alert("Choose a customer and vehicle.");
+  if ((!f.customer && !f.newCustomer) || (!f.vehicle && !f.newVehicle && !f.newCustomer)) return showInlineMessage("Choose a customer and vehicle, or enter their details below.");
   try {
     const appointment=(data.appointments||[]).find(a=>a.id===f.appointment);
+    form.dataset.requestId ||= crypto.randomUUID();
+    const submit=form.querySelector('button[type="submit"],button.primary');
+    if(submit?.disabled)return;
+    if(submit)submit.disabled=true;
     const made=await liveWrite("ro.checkin", {
-      customerId:String(f.customer), vehicleId:String(f.vehicle),
+      ...(f.newCustomer ? {newCustomer:{firstName:String(f.firstName||""),lastName:String(f.lastName||""),email:String(f.newEmail||""),phone:String(f.newPhone||"")}} : {customerId:String(f.customer)}),
+      ...((f.newVehicle || f.newCustomer) ? {newVehicle:{year:f.newYear?Number(f.newYear):null,make:String(f.newMake||""),model:String(f.newModel||""),vin:String(f.newVin||""),plate:String(f.newPlate||"")}} : {vehicleId:String(f.vehicle)}),
+      advisorUserId:String(f.advisor||data.actor), inspectionMode:String(f.inspectionMode||"full"),
       mileageIn:f.mileage || null, concerns:String(f.concern || ""),
       technicianUserId:String(f.tech || ""), sourceAppointmentId:String(f.appointment || ""),
       sourceRecoveryItemId:String(f.sourceRecoveryItemId||appointment?.sourceRecoveryItemId||"") || undefined,
       sourceContactActivityId:String(f.sourceContactActivityId||appointment?.sourceContactActivityId||"") || undefined
-    });
-    if (data.manager && f.advisor && String(f.advisor)!==data.actor) {
-      const result = await liveWrite("ro.assign-advisor", {jobId:made.id,userId:String(f.advisor)});
-      if (!result) throw new Error("Could not assign the selected advisor.");
-    }
+    },form.dataset.requestId);
     window.location.assign("/automotive?ro=" + encodeURIComponent(made.id));
-  }catch(e){alert(e.message || "Check-in failed. No RO was created in this browser.");}
+  }catch(e){const submit=form.querySelector('button[type="submit"],button.primary');if(submit)submit.disabled=false;showInlineMessage(e.message || "Check-in could not be confirmed. Retry to check the saved request safely.");}
 };
 saveAppointment = async(form,id) => {
   const f=formData(form),when=String(f.date||"")+"T"+String(f.time||"09:00");
-  if(!String(f.date||"") || !String(f.time||""))return alert("Choose a date and time.");
+  if(!String(f.date||"") || !String(f.time||""))return showInlineMessage("Choose a date and time.");
   try{
     if(id){
       const ap=(data.appointments||[]).find(x=>x.id===id);
@@ -93,12 +109,12 @@ saveAppointment = async(form,id) => {
       });
     }
     window.location.assign("/automotive?view=appointments");
-  }catch(e){alert(e.message||"Appointment was not saved.");}
+  }catch(e){showInlineMessage(e.message||"Appointment was not saved.");}
 };
 assignCustomer = async(form,id)=>{
   const f=formData(form);
   try{await liveWrite("customer.assign",{customerId:id,userId:String(f.advisor || "")});window.location.reload();}
-  catch(e){alert(e.message || "Reassignment failed.");}
+  catch(e){showInlineMessage(e.message || "Reassignment failed.");}
 };
 assignRo=async(form,id)=>{
   const f=formData(form);
@@ -107,11 +123,11 @@ assignRo=async(form,id)=>{
     if(String(f.advisor||"")!==String(r.advisor||"")) await liveWrite("ro.assign-advisor",{jobId:id,userId:String(f.advisor || "")});
     if(String(f.tech||"")!==String(r.tech||"")) await liveWrite("ro.assign-tech",{jobId:id,userId:String(f.tech || "")});
     window.location.reload();
-  }catch(e){alert(e.message || "Assignment failed.");}
+  }catch(e){showInlineMessage(e.message || "Assignment failed.");}
 };
 const originalOpenModal=openModal;
 openModal=function(type,extra){
-  if(type==="role") return alert("Employee access is enforced by sign-in. Use the employee's own account to see their workspace.");
+  if(type==="role") return showInlineMessage("Employee access is enforced by sign-in. Use the employee's own account to see their workspace.");
   if(type==="staff"||type==="editStaff") return originalOpenModal(type,extra);
   if(type==="collect"||type==="receipt") return originalOpenModal(type,extra);
   return originalOpenModal(type,extra);
@@ -137,40 +153,40 @@ submitInspection=function(form,id){
   if(!r)return;
   if(role()==="owner"){
     ui.technicianMode=true;ui.tab="diagnosis";render();
-  }else alert("The assigned technician must complete the 40-point inspection before pricing.");
+  }else showInlineMessage("The assigned technician must submit the diagnosis and selected checklist before pricing.");
 };
 submitInspectionComplete=async function(id){
   const r=roBy(id);
   if(!r || r.stage!=="inspection")return;
   const items=r.inspectionItems || [], assessment=persistedInspectionAssessment(r);
-  if(items.length!==40 || items.some(i=>i.status==="unchecked"))
-    return alert("Record all 40 checkpoint results before submitting.");
+  if(items.some(i=>i.status==="unchecked"))
+    return showInlineMessage("Record every selected checkpoint before submitting.");
   if(!assessment.bay || !assessment.vehiclePickedUp || !assessment.diagnosis)
-    return alert("Save the diagnosis, bay and vehicle pickup confirmation first.");
+    return showInlineMessage("Save the diagnosis, bay and vehicle pickup confirmation first.");
   if(items.some(i=>(i.status==="fix"||i.status==="watch")&&(!i.note.trim()||!i.recommendedWork.trim())))
-    return alert("Enter a finding and recommended work for each flagged checkpoint.");
+    return showInlineMessage("Enter a finding and recommended work for each flagged checkpoint.");
   try{
     await liveInspectionSave(r,items,assessment,true);
     window.location.assign("/automotive?ro="+encodeURIComponent(id));
-  }catch(e){alert(e.message||"Could not submit inspection.");}
+  }catch(e){showInlineMessage(e.message||"Could not submit inspection.");}
 };
 const estimatesBeingSent=new Set();
 sendEstimate=async function(id){
   const r=roBy(id);
   if(!r || techView() || estimatesBeingSent.has(id))return;
   if(!["estimate","approval"].includes(r.stage))
-    return alert("Only a priced draft or unsigned estimate can be sent.");
+    return showInlineMessage("Only a priced draft or unsigned estimate can be sent.");
   const c=data.customers.find(x=>x.id===r.customer);
-  if(!c?.email)return alert("Add a valid email to this customer's profile before sending the estimate.");
+  if(!c?.email)return showInlineMessage("Add a valid email to this customer's profile before sending the estimate.");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email))
-    return alert("Correct the customer's email address before sending.");
+    return showInlineMessage("Correct the customer's email address before sending.");
   if(data.authorizationPolicyReady!==true){window.location.assign("/automotive?view=authorization&returnRo="+encodeURIComponent(id));return;}
   estimatesBeingSent.add(id);
   try{
     let estimateId=r.estimateId;
     let path="";
     if(r.stage==="estimate"){
-      if(!r.lines?.length)return alert("Price at least one recommendation before sending.");
+      if(!r.lines?.length)return showInlineMessage("Price at least one recommendation before sending.");
       const result=await liveWrite("estimate.freeze",{
         jobId:id,expectedJobVersion:r.version,
         taxBps:Math.round(Number(data.settings?.tax||0)*100),
@@ -197,11 +213,11 @@ sendEstimate=async function(id){
     try{
       await liveWrite("document.shared",{jobId:id,documentId:estimateId,kind:"estimate"});
     }catch(err){
-      alert("The email was submitted, but the sharing-history update failed. Do not resend solely because of this warning.");
+      showInlineMessage("The email was submitted, but the sharing-history update failed. Do not resend solely because of this warning.");
     }
     window.location.assign("/automotive?ro="+encodeURIComponent(id)+"&tab=proposal");
   }catch(err){
-    alert(err.message || "Could not finalize the estimate.");
+    showInlineMessage(err.message || "Could not finalize the estimate.");
   }finally{estimatesBeingSent.delete(id);}
 };
 // Price one customer-decision line at a time, with internal cost visually
@@ -294,7 +310,7 @@ roEstimate=function(r){
   const reference='<div class="estimate-reference-content">'+
     '<section><h3>Original customer concern</h3><p>'+esc(r.concern||"Not recorded")+'</p></section>'+
     '<section><h3>Technician diagnosis</h3>'+diagnosisHtml+'</section>'+
-    '<section><h3>40-point inspection</h3>'+
+    '<section><h3>'+esc(r.inspectionMode==='skip'?'Checklist skipped — diagnosis only':r.inspectionMode==='quick'?'Quick 10-point inspection':'40-point inspection')+'</h3>'+
     '<div class="estimate-reference-totals"><span>'+passed+' passed</span><span>'+caution+' caution</span>'+
     '<span>'+failed+' need repair</span><span>'+notApplicable+' N/A</span></div>'+findings+otherChecks+'</section>'+
     '<section><h3>Inspection photos &amp; video</h3>'+evidence+'</section></div>';
@@ -418,11 +434,11 @@ window.saveProposalRecipient=async function(form,roId){
   const r=roBy(roId),recipient=r&&data.customers.find(x=>x.id===r.customer);
   if(!recipient||techView())return;
   const email=String(form.elements.email.value||"").trim();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert("Enter a valid customer email.");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return showInlineMessage("Enter a valid customer email.");
   try{
     await liveWrite("customer.email",{customerId:recipient.id,email});
     window.location.assign("/automotive?ro="+encodeURIComponent(roId)+"&tab=proposal");
-  }catch(error){alert(error.message||"Could not save the customer email.");}
+  }catch(error){showInlineMessage(error.message||"Could not save the customer email.");}
 };
 window.editProposalRecipient=function(id){
   const r=roBy(id);
@@ -479,7 +495,7 @@ submitApproval=function(id){
   if(!r || techView())return;
   ui.page="jobs";ui.selectedRo=id;ui.tab="documents";render();
   if(!r.authorized)
-    alert("The customer must approve or decline every line and sign the secure estimate link. Shop staff cannot authorize work for them.");
+    showInlineMessage("The customer must approve or decline every line and sign the secure estimate link. Shop staff cannot authorize work for them.");
 };
 // Completion is verified and saved below using repair.finish.
 const invoicesBeingSent=new Set();
@@ -487,9 +503,9 @@ sendInvoice=async function(id){
   const r=roBy(id);
   if(!r || invoicesBeingSent.has(id) || techView())return;
   if(!["invoice","payment"].includes(r.stage))
-    return alert("Complete authorized repairs before invoicing.");
+    return showInlineMessage("Complete authorized repairs before invoicing.");
   const c=data.customers.find(x=>x.id===r.customer);
-  if(!c?.email)return alert("Add a customer email address before sending the invoice.");
+  if(!c?.email)return showInlineMessage("Add a customer email address before sending the invoice.");
   invoicesBeingSent.add(id);
   try{
     let invoiceId=r.invoiceId;
@@ -517,22 +533,22 @@ sendInvoice=async function(id){
     }
     try{
       await liveWrite("document.shared",{jobId:id,documentId:invoiceId,kind:"invoice"});
-    }catch(e){alert("The email was submitted, but sharing history did not update. Do not resend solely for this warning.");}
+    }catch(e){showInlineMessage("The email was submitted, but sharing history did not update. Do not resend solely for this warning.");}
     window.location.assign("/automotive?ro="+encodeURIComponent(id)+"&tab=payment");
-  }catch(e){alert(e.message||"Could not issue or send the invoice.");}
+  }catch(e){showInlineMessage(e.message||"Could not issue or send the invoice.");}
   finally{invoicesBeingSent.delete(id);}
 };
 recordPayment=async function(form,id){
   const r=roBy(id);
   if(!r?.invoiceId || !r.invoiceSent || r.invoiceBalanceCents<=0)return;
   const f=formData(form);
-  if(!f.confirmed)return alert("Confirm receipt of actual customer funds first.");
+  if(!f.confirmed)return showInlineMessage("Confirm receipt of actual customer funds first.");
   const method=String(f.method||"");
   if(!["cash","check","external_card","bank_transfer"].includes(method))
-    return alert("Choose an actual payment method.");
+    return showInlineMessage("Choose an actual payment method.");
   const reference=String(f.ref||"").trim();
   if(method==="external_card" && !reference)
-    return alert("Enter the external processor's transaction reference.");
+    return showInlineMessage("Enter the external processor's transaction reference.");
   try{
     const amountCents=centsFromForm(f.amount);
     if(amountCents<=0 || amountCents>r.invoiceBalanceCents)
@@ -541,7 +557,7 @@ recordPayment=async function(form,id){
       invoiceId:r.invoiceId,amountCents,method,reference
     });
     window.location.assign("/automotive?ro="+encodeURIComponent(id)+"&tab=payment");
-  }catch(e){alert(e.message||"No payment was recorded.");}
+  }catch(e){showInlineMessage(e.message||"No payment was recorded.");}
 };
 closeRo=async function(id){
   const r=roBy(id);
@@ -550,7 +566,7 @@ closeRo=async function(id){
   try{
     await liveWrite("ro.release",{jobId:id});
     window.location.assign("/automotive?ro="+encodeURIComponent(id)+"&tab=payment");
-  }catch(e){alert(e.message||"The repair order was not closed.");}
+  }catch(e){showInlineMessage(e.message||"The repair order was not closed.");}
 };
 const centsFromForm = (amount) => {
   const text = String(amount ?? "").trim();
@@ -562,7 +578,7 @@ const showPricedRo = (id) =>
   window.location.assign("/automotive?ro=" + encodeURIComponent(id) + "&tab=estimate");
 addLine = async function(form,id) {
   const r = roBy(id);
-  if (!r || r.stage !== "estimate") return alert("This RO is not ready for pricing.");
+  if (!r || r.stage !== "estimate") return showInlineMessage("This RO is not ready for pricing.");
   const f = formData(form);
   try {
     const partsCents = centsFromForm(f.parts);
@@ -576,7 +592,7 @@ addLine = async function(form,id) {
       inspectionItemKey: String(f.inspectionItemKey || "") || undefined
     });
     showPricedRo(id);
-  } catch(e) { alert(e.message || "Recommendation was not saved."); }
+  } catch(e) { showInlineMessage(e.message || "Recommendation was not saved."); }
 };
 window.reclassifyRepair=async function(roId,lineId,workSource){
   const r=roBy(roId),line=r?.lines?.find(item=>item.id===lineId);
@@ -586,21 +602,21 @@ window.reclassifyRepair=async function(roId,lineId,workSource){
       jobId:roId,expectedVersion:r.version,description:line.name,workSource
     });
     showPricedRo(roId);
-  }catch(error){alert(error.message||"Could not change the repair category.");}
+  }catch(error){showInlineMessage(error.message||"Could not change the repair category.");}
 };
 removeLine = async function(roId,lineId) {
   const r = roBy(roId);
   const line = r?.lines.find(l => l.id === lineId);
   if (!r || r.stage !== "estimate" || !line || !lineId.startsWith("draft-"))
-    return alert("This recommendation can no longer be removed from the draft.");
+    return showInlineMessage("This recommendation can no longer be removed from the draft.");
   try {
     await liveWrite("ro.pricing.remove", {
       jobId:roId, expectedVersion:r.version, description:line.name
     });
     showPricedRo(roId);
-  } catch(e) { alert(e.message || "Recommendation was not removed."); }
+  } catch(e) { showInlineMessage(e.message || "Recommendation was not removed."); }
 };
-setApproval = function(){alert("Use the actual secure customer approval link sent from the RO.");};
+setApproval = function(){showInlineMessage("Use the actual secure customer approval link sent from the RO.");};
 // Keep the approved contact-log modal but use outcomes the server recognizes.
 contactResultOptions=function(channel){
   const options={
@@ -615,23 +631,23 @@ contactResultOptions=function(channel){
 saveContact=async function(form,id){
   const f=formData(form);
   if(!id || !data.customers.some(c=>c.id===id))
-    return alert("Choose a customer before recording contact.");
+    return showInlineMessage("Choose a customer before recording contact.");
   const channel=String(f.method)==="In person"?"other":String(f.method||"").toLowerCase();
   const summary=String(f.summary||"").trim();
-  if(!summary)return alert("Enter what happened during this contact.");
+  if(!summary)return showInlineMessage("Enter what happened during this contact.");
   try{
     await liveWrite("correspondence.log",{customerId:id,channel,
       outcome:String(f.outcome||""),summary});
     window.location.assign("/automotive?customer="+encodeURIComponent(id));
-  }catch(e){alert(e.message||"Contact was not saved.");}
+  }catch(e){showInlineMessage(e.message||"Contact was not saved.");}
 };
 
-resetDemo = function(){alert("Live shop records cannot be reset.");};
+resetDemo = function(){showInlineMessage("Live shop records cannot be reset.");};
 exportData=function(){ui.page="reports";ui.selectedRo=null;render();};
 launchCustomerDemo=function(){
   const ro=(data.ros||[]).find(x=>!!x.estimateId);
   if(ro)openCustomerPreview(ro.id);
-  else alert("There are no finalized customer estimates to preview yet.");
+  else showInlineMessage("There are no finalized customer estimates to preview yet.");
 };
 openCustomerPreview = function(id){
   const r=roBy(id);
@@ -658,41 +674,131 @@ header = function () {
 // Upload directly from the approved technician workspace, never through
 // a legacy page or a prototype data URL. The backend checks shop membership
 // and current technician assignment for each upload and update.
-const uploadAutomotiveMedia = async (event, roId, kind, checkId = "") => {
-  const input = event.target, file = input.files?.[0], r = roBy(roId);
-  if (!file || !r) return;
-  input.disabled = true;
-  try {
-    const photo = kind !== "video";
-    if (photo ? !file.type.startsWith("image/") : !file.type.startsWith("video/"))
-      throw new Error("Choose the correct photo or video format.");
-    const prep = await liveWrite("media.prepare", {
-      customerId: r.customer, contentType: file.type, byteSize: file.size
-    });
-    // Uploads use a short-lived server-signed storage URL.
-    const uploaded = await fetch(prep.uploadUrl, {
-      method: "PUT", headers: { "content-type": file.type }, body: file
-    });
-    if (!uploaded.ok) throw new Error("The file upload did not complete.");
-    const point = checkId && TECH_CHECKS.find(x => x.id === checkId);
-    await liveWrite("media.finish", {
-      fileId: prep.fileId, customerId: r.customer, jobId: roId,
-      vehicleId: r.vehicle || undefined,
-      tag: kind === "repair" ? "after" : photo ? "issue" : "other",
-      mediaPurpose: !photo ? "walkaround" : checkId ? "finding" : "general",
-      ...(checkId ? { inspectionItemKey: checkId } : {}),
-      caption: point?.name || (kind === "repair" ? "After repair" : photo ? "Inspection evidence" : "Technician walk-through")
-    });
-    window.location.assign("/automotive?ro=" + encodeURIComponent(roId) + "&tab=media");
-  } catch(e) {
-    input.disabled = false;
-    input.value = "";
-    alert(e.message || "Could not save this file to the RO.");
+const mediaTransfers = new Map();
+const activeTransfers = () => [...mediaTransfers.values()].some(t => t.state === "uploading");
+function renderTransferStatus() {
+  let panel = document.getElementById("media-transfer-status");
+  if (!panel) {
+    panel = document.createElement("aside");
+    panel.id = "media-transfer-status";
+    panel.className = "media-transfer-status";
+    panel.setAttribute("aria-label", "File uploads");
+    document.body.append(panel);
   }
+  panel.innerHTML = '<div role="status" aria-live="polite">'+[...mediaTransfers.values()].map(t =>
+    '<div class="transfer-row"><span>'+esc(t.name)+': '+esc(t.state === "saved" ? "Saved to RO" : t.state === "failed" ? t.error : "Uploading…")+'</span>'+
+    (t.state === "failed" ? '<button class="btn small" type="button" onclick="retryMediaTransfer(\''+t.id+'\')">Retry</button>' : '')+'</div>'
+  ).join("")+'</div>'+(!activeTransfers()?'<button type="button" class="btn small" onclick="dismissMediaTransfers()">Dismiss upload status</button>':'<p class="sub">Keep this tab open until uploads finish. You can continue entering notes.</p>');
+}
+function dismissMediaTransfers() {
+  for (const [id, transfer] of mediaTransfers) if (transfer.state !== "uploading") mediaTransfers.delete(id);
+  if (!mediaTransfers.size) document.getElementById("media-transfer-status")?.remove();
+  else renderTransferStatus();
+}
+window.addEventListener("beforeunload", event => {
+  if (!activeTransfers()) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+async function preparePhoto(file) {
+  if (!file.type.startsWith("image/")) throw new Error("Choose a photo file.");
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    context.fillStyle = "white";
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .82));
+    // Keep a smaller original when it already meets the size target. HEIC
+    // falls back to the original on browsers that cannot decode it.
+    return blob && (scale < 1 || blob.size < file.size) ? blob : file;
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function runMediaTransfer(transfer) {
+  transfer.state = "uploading";
+  transfer.error = "";
+  renderTransferStatus();
+  const r = roBy(transfer.roId);
+  try {
+    if (!r) throw new Error("Open the repair order and try again.");
+    const photo = transfer.kind !== "video";
+    if (transfer.finishPayload) {
+      const saved = await liveWrite("media.finish", transfer.finishPayload, transfer.finishRequestId);
+      finishTransferLocally(transfer, r, saved.id, photo);
+      renderTransferStatus();
+      return;
+    }
+    if (photo ? !transfer.file.type.startsWith("image/") : !transfer.file.type.startsWith("video/"))
+      throw new Error("Choose the correct photo or video format.");
+    const upload = photo ? await preparePhoto(transfer.file) : transfer.file;
+    const prep = await liveWrite("media.prepare", {customerId:r.customer, contentType:upload.type, byteSize:upload.size});
+    const uploaded = await fetch(prep.uploadUrl, {method:"PUT", headers:{"content-type":upload.type}, body:upload});
+    if (!uploaded.ok) throw new Error("Upload did not finish. Please retry.");
+    const caption = r.inspectionItems?.find(i=>i.key===transfer.checkId)?.label || (transfer.kind === "repair" ? "After repair" : photo ? "Inspection evidence" : "Technician walk-through");
+    transfer.finishPayload = {
+      fileId:prep.fileId, customerId:r.customer, jobId:r.id, vehicleId:r.vehicle||undefined,
+      tag:transfer.kind==="repair"?"after":photo?"issue":"other",
+      mediaPurpose:!photo?"walkaround":transfer.checkId?"finding":"general",
+      ...(transfer.checkId?{inspectionItemKey:transfer.checkId}:{}), caption
+    };
+    transfer.fileId = prep.fileId;
+    transfer.caption = caption;
+    transfer.finishRequestId = crypto.randomUUID();
+    const made = await liveWrite("media.finish", transfer.finishPayload, transfer.finishRequestId);
+    finishTransferLocally(transfer, r, made.id, photo);
+  } catch (error) {
+    transfer.state = "failed";
+    transfer.error = error.message || "Could not save this file.";
+  }
+  renderTransferStatus();
+}
+function finishTransferLocally(transfer, r, id, photo) {
+    const caption=transfer.caption;
+    const media = {id, kind:photo?"photo":"video",category:transfer.kind,checkId:transfer.checkId,name:transfer.name,caption,public:false,fileUrl:"/automotive/media?fileId="+encodeURIComponent(transfer.fileId)};
+    r.media ||= [];
+    r.media.push(media);
+    ensureTech(r).media = r.media;
+    transfer.state = "saved";
+    transfer.file = null;
+    // Add a preview without rerendering or replacing any unsaved form inputs.
+    if (photo && transfer.host?.isConnected) {
+      const preview = document.createElement("img");
+      preview.className = "uploaded-photo-preview";
+      preview.alt = caption + " — saved";
+      preview.src = media.fileUrl;
+      transfer.host.after(preview);
+    }
+  }
+async function retryMediaTransfer(id) {
+  const transfer = mediaTransfers.get(id);
+  if (transfer?.state === "failed") await runMediaTransfer(transfer);
+}
+const uploadAutomotiveMedia = async (event, roId, kind, checkId = "") => {
+  const input = event.target, files = [...(input.files||[])];
+  if (!files.length || !roBy(roId)) return;
+  if (files.length > 20) return showInlineMessage("Choose up to 20 photos at a time.");
+  input.value = "";
+  // Capture the files before continuing; each has its own retryable result.
+  const batch = files.map(file => ({id:crypto.randomUUID(),file,name:file.name,roId,kind,checkId,host:input.closest("label"),state:"uploading"}));
+  batch.forEach(t => mediaTransfers.set(t.id,t));
+  renderTransferStatus();
+  for (const transfer of batch) await runMediaTransfer(transfer);
 };
 photoUploadControl = (r, kind, checkId, label) =>
   '<label class="tech-upload"><span>📷 ' + esc(label || "Take or upload inspection photo") +
-  '</span><input type="file" accept="image/jpeg,image/png,image/webp,image/heic" ' +
+  '</span><input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic" ' +
   'aria-label="' + esc(label || "Add photo") +
   '" onchange="addTechPhoto(event,\'' + r.id + '\',\'' + esc(kind || "diagnosis") +
   '\',\'' + esc(checkId || "") + '\')"></label>';
@@ -827,7 +933,7 @@ window.openShopStripe = async function(){
       throw new Error("The payment provider returned an invalid destination.");
     window.location.assign(target.href);
   } catch(e) {
-    alert(e.message || "Could not open Stripe. Please try again.");
+    showInlineMessage(e.message || "Could not open Stripe. Please try again.");
   } finally { stripeSetupBusy = false; }
 };
 window.refreshShopStripe = async function(){
@@ -838,7 +944,7 @@ window.refreshShopStripe = async function(){
       await liveWrite("payments.refresh", {});
     window.location.assign("/automotive?view=settings&section=payments");
   } catch(e) {
-    alert(e.message || "Could not refresh payment status.");
+    showInlineMessage(e.message || "Could not refresh payment status.");
   } finally { stripeSetupBusy = false; }
 };
 const shopStripeSettings = function(){
@@ -1047,7 +1153,7 @@ settings = function(){
     business:{title:"Business",about:"Contact details, address, time zone, tax and hourly rates.",body:'<section class="card card-pad"><h2>Business profile</h2>'+profile+'</section>'},
     team:{title:"Team & access",about:"Invite employees and manage their roles and access.",body:team},
     payments:{title:"Billing & payments",about:"Your Shop Revenue subscription and customer payment connection.",body:shopBillingSettings()+shopStripeSettings()},
-    documents:{title:"Estimates & documents",about:"The authorization terms your customers review and sign.",body:shopAuthorizationSettings()},
+    documents:{title:"Estimates & documents",about:"The authorization terms your customers review and sign.",body:shopAuthorizationSettings()+'<section class="card card-pad"><h2>Inspection checklist & evidence</h2><p class="sub">Choose Full, Quick or diagnosis only for new ROs, and whether photos or a summary video are required.</p><a class="btn" href="/app/settings/inspection">Inspection settings</a></section>'},
     account:{title:"Account & security",about:"Sign-in verification, saved setup and signing out.",body:'<section class="card card-pad"><h2>Your account</h2><p class="sub">Signed in as '+esc(staff(data.actor).name)+'.</p><div class="stack"><a class="btn" href="/verify?settings=1&next=%2Fautomotive%3Fview%3Dsettings%26section%3Daccount">Sign-in security</a>'+(role()==="owner"?'<a class="btn" href="/start">Review business setup</a>':'')+'<form action="/auth/sign-out" method="post"><button class="btn" type="submit">Sign out</button></form></div></section>'}
   };
   if(role()!=="owner"){delete sections.payments;delete sections.documents;}
@@ -1152,12 +1258,12 @@ saveStaff=async function(form,id){
     if(id)await liveWrite("team.change",{membershipId:id,role:String(f.role)});
     else await liveWrite("team.invite",{name:String(f.name || ""),email:String(f.email || ""),phone:String(f.phone || ""),role:String(f.role)==="advisor"?"staff":String(f.role)});
     window.location.assign("/automotive?view=settings&section=team");
-  }catch(e){alert(e.message || "Team change was not saved.");}
+  }catch(e){showInlineMessage(e.message || "Team change was not saved.");}
 };
 const removeShopMember=async(id)=>{
   if(!confirm("Remove this employee login and access from the shop?"))return;
   try {await liveWrite("team.remove",{membershipId:id});window.location.assign("/automotive?view=settings&section=team");}
-  catch(e){alert(e.message || "Could not remove this user.");}
+  catch(e){showInlineMessage(e.message || "Could not remove this user.");}
 };
 saveBusiness=async function(form){
   const f=formData(form);
@@ -1166,7 +1272,7 @@ saveBusiness=async function(form){
     timezone:String(f.timezone || "America/Chicago"),taxPercent:Number(f.taxPercent),
     laborSellRate:Number(f.laborSellRate),laborCostRate:Number(f.laborCostRate),taxConfirmed:!!f.taxConfirmed});
     window.location.assign("/automotive?view=settings&section=business&saved=business");
-  }catch(e){alert(e.message || "Business settings were not saved.");}
+  }catch(e){showInlineMessage(e.message || "Business settings were not saved.");}
 };
 
 // Technician writes must use the actual tenant-guarded inspection, evidence,
@@ -1187,38 +1293,38 @@ saveDiagnosis=async function(form,id){
   const f=formData(form);
   if(!f.confirmed || !String(f.symptoms||"").trim() || !String(f.tests||"").trim() ||
      !String(f.cause||"").trim() || !String(f.recommendation||"").trim())
-    return alert("Complete all diagnostic findings before continuing.");
+    return showInlineMessage("Complete all diagnostic findings before continuing.");
   if(!String(f.bay||"").trim() || !f.pickedUp)
-    return alert("Enter the bay and confirm vehicle possession.");
+    return showInlineMessage("Enter the bay and confirm vehicle possession.");
   const saved={
     confirmed:String(f.confirmed),codes:String(f.codes||"").trim(),
     symptoms:String(f.symptoms).trim(),tests:String(f.tests).trim(),
     cause:String(f.cause).trim(),recommendation:String(f.recommendation).trim()
   };
   const assessment={diagnosis:JSON.stringify(saved),bay:String(f.bay).trim(),vehiclePickedUp:true};
-  if(assessment.diagnosis.length>4000)return alert("Shorten the diagnosis to 4000 characters.");
+  if(assessment.diagnosis.length>4000)return showInlineMessage("Shorten the diagnosis to 4000 characters.");
   try{
     await liveInspectionSave(r,r.inspectionItems,assessment,false);
     r.techData.diagnosis={...saved,bay:assessment.bay,vehiclePickedUp:true,saved:true};
     ui.tab="inspection";render();
-  }catch(e){alert(e.message||"Could not save diagnosis.");}
+  }catch(e){showInlineMessage(e.message||"Could not save diagnosis.");}
 };
 setTechCheck=async function(roId,key,result){
   const r=roBy(roId);
   if(!r || r.stage!=="inspection")return;
   const current=r.inspectionItems||[];
   const item=current.find(i=>i.key===key);
-  if(!item)return alert("Inspection checkpoint has changed. Reload this RO.");
+  if(!item)return showInlineMessage("Inspection checkpoint has changed. Reload this RO.");
   const next=current.map(i=>i.key!==key?i:{
-    ...i,status:result==="good"?"good":result==="na"?"na":"fix",
-    ...(result==="attention"?{}:{note:"",recommendedWork:""})
+    ...i,status:result==="good"?"good":result==="na"?"na":result==="watch"?"watch":"fix",
+    ...(["attention","watch"].includes(result)?{}:{note:"",recommendedWork:""})
   });
   try{
     await liveInspectionSave(r,next,persistedInspectionAssessment(r),false);
     const c=r.techData.checks[key]||{};
-    r.techData.checks[key]={...c,result,note:result==="attention"?c.note||"":"",};
+    r.techData.checks[key]={...c,result,note:["attention","watch"].includes(result)?c.note||"":"",};
     const y=window.scrollY;render();window.scrollTo(0,y);
-  }catch(e){alert(e.message||"Could not save checkpoint.");}
+  }catch(e){showInlineMessage(e.message||"Could not save checkpoint.");}
 };
 saveTechCheckNote=async function(roId,key,note){
   const r=roBy(roId);
@@ -1234,7 +1340,7 @@ saveTechCheckNote=async function(roId,key,note){
   try{
     await liveInspectionSave(r,next,persistedInspectionAssessment(r),false);
     r.techData.checks[key]={...(r.techData.checks[key]||{}),note:finding};
-  }catch(e){alert(e.message||"Could not save finding.");}
+  }catch(e){showInlineMessage(e.message||"Could not save finding.");}
 };
 addTechPhoto=(event,id,kind,checkId)=>uploadAutomotiveMedia(event,id,kind,checkId);
 addTechVideo=(event,id)=>uploadAutomotiveMedia(event,id,"video");
@@ -1247,15 +1353,17 @@ updateTechMedia=async function(roId,mediaId,key,val){
       ...(key==="caption" ? {caption:String(val)} : {}),
       ...(key==="public" ? {showCustomer:!!val} : {})
     });
-    window.location.assign("/automotive?ro="+encodeURIComponent(roId)+"&tab=media");
-  }catch(e){alert(e.message||"Could not update media.");}
+    const media = r.media.find(m=>m.id===mediaId);
+    if(key==="caption") media.caption=String(val);
+    if(key==="public") media.public=!!val;
+  }catch(e){showInlineMessage(e.message||"Could not update media.");}
 };
 removeTechMedia=async function(roId,mediaId){
   if(!confirm("Remove this attachment from this repair order?"))return;
   try{
     await liveWrite("media.update",{jobId:roId,mediaId,remove:true});
     window.location.assign("/automotive?ro="+encodeURIComponent(roId)+"&tab=media");
-  }catch(e){alert(e.message||"Could not remove media.");}
+  }catch(e){showInlineMessage(e.message||"Could not remove media.");}
 };
 const saveRepairItem=async(r,lineId,next)=>{
   const data=await liveWrite("repair.line",{
@@ -1273,7 +1381,7 @@ startRepair=async function(roId,lineId){
   try{
     await saveRepairItem(r,lineId,{started:true,done:false,notes:line.notes||""});
     const y=scrollY;render();scrollTo(0,y);
-  }catch(e){alert(e.message||"Could not start authorized repair.");}
+  }catch(e){showInlineMessage(e.message||"Could not start authorized repair.");}
 };
 saveRepairNotes=async function(roId,lineId,notes){
   const r=roBy(roId);
@@ -1283,18 +1391,18 @@ saveRepairNotes=async function(roId,lineId,notes){
     await saveRepairItem(r,lineId,{
       started:!!line.started,done:!!line.done,notes:String(notes||"")
     });
-  }catch(e){alert(e.message||"Repair notes were not saved.");}
+  }catch(e){showInlineMessage(e.message||"Repair notes were not saved.");}
 };
 setRepairDone=async function(roId,lineId,done){
   const r=roBy(roId);
   if(!r || r.stage!=="repair")return;
   const line=ensureTech(r).repair[lineId]||{};
   if(done && !String(line.notes||"").trim())
-    return alert("Record work performed and parts installed before marking complete.");
+    return showInlineMessage("Record work performed and parts installed before marking complete.");
   try{
     await saveRepairItem(r,lineId,{started:true,done:!!done,notes:String(line.notes||"")});
     const y=scrollY;render();scrollTo(0,y);
-  }catch(e){alert(e.message||"Could not update repair status.");}
+  }catch(e){showInlineMessage(e.message||"Could not update repair status.");}
 };
 const persistRepairQa=async(r,updates)=>{
   const t=ensureTech(r);
@@ -1309,7 +1417,7 @@ saveFinalQa=async function(id,notes){
   const r=roBy(id);
   if(!r || r.stage!=="repair")return;
   try{await persistRepairQa(r,{postRepairNotes:String(notes||"")});}
-  catch(e){alert(e.message||"Final quality notes were not saved.");}
+  catch(e){showInlineMessage(e.message||"Final quality notes were not saved.");}
 };
 toggleFinalQa=async function(id,checked){
   const r=roBy(id);
@@ -1317,20 +1425,20 @@ toggleFinalQa=async function(id,checked){
   try{
     await persistRepairQa(r,{qualityCheck:!!checked});
     const y=scrollY;render();scrollTo(0,y);
-  }catch(e){alert(e.message||"Final quality status was not saved.");}
+  }catch(e){showInlineMessage(e.message||"Final quality status was not saved.");}
 };
 completeWork=async function(id){
   const r=roBy(id);
   if(!r || r.stage!=="repair" || !r.authorized)return;
   const t=ensureTech(r), approved=approvedLines(r);
   if(!approved.length || approved.some(l=>!t.repair[l.id]?.done||!String(t.repair[l.id]?.notes||"").trim()))
-    return alert("Complete and document every authorized repair first.");
+    return showInlineMessage("Complete and document every authorized repair first.");
   if(!t.qualityCheck || !String(t.postRepairNotes||"").trim())
-    return alert("Complete the final QA check and notes first.");
+    return showInlineMessage("Complete the final QA check and notes first.");
   try{
     await liveWrite("repair.finish",{jobId:id,versionId:r.estimateId});
     window.location.assign("/automotive?ro="+encodeURIComponent(id)+"&tab=invoice");
-  }catch(e){alert(e.message||"Could not complete repair handoff.");}
+  }catch(e){showInlineMessage(e.message||"Could not complete repair handoff.");}
 };
 // Keep the approved customer -> vehicle -> RO hierarchy after saves and reloads.
 const initialView=new URLSearchParams(window.location.search);
@@ -1443,8 +1551,11 @@ renderModal = function() {
       '<form class="formgrid" onsubmit="event.preventDefault();createRo(this)">'+
       '<input type="hidden" name="appointment" value="'+esc(m.appointmentId||"")+'">'+
       '<input type="hidden" name="sourceRecoveryItemId" value="'+esc(m.sourceRecoveryItemId||"")+'"><input type="hidden" name="sourceContactActivityId" value="'+esc(m.sourceContactActivityId||"")+'">'+
-      '<label class="span">Customer<select name="customer" id="checkin-customer" onchange="changeCheckinCustomer(this.value)" required><option value="">Select customer</option>'+optionsCustomer(c)+'</select><button class="btn small" type="button" onclick="openModal(\'customer\')">+ Add a new customer</button></label>'+
-      '<label class="span">Vehicle<select name="vehicle" id="checkin-vehicle" required><option value="">Select vehicle</option>'+optionsVehicle(c,m.vehicleId||appointment?.vehicle)+'</select><button class="btn small" type="button" onclick="if(!this.form.elements.customer.value){alert(\'Choose or add a customer first.\');return;}openModal(\'vehicle\',{customerId:this.form.elements.customer.value})">+ Add a new vehicle</button></label>'+
+      '<label class="span">Customer<select name="customer" id="checkin-customer" onchange="changeCheckinCustomer(this.value)" required><option value="">Select customer</option>'+optionsCustomer(c)+'</select></label>'+
+      (!appointment?'<label class="span checkin-toggle"><input type="checkbox" name="newCustomer" onchange="toggleCheckInFields(this.form)"> Add a new customer here</label><fieldset class="span checkin-new-customer" hidden disabled><legend>New customer</legend><label>First name<input name="firstName" required maxlength="100" autocomplete="given-name"></label><label>Last name<input name="lastName" maxlength="100" autocomplete="family-name"></label><label>Mobile number<input name="newPhone" type="tel" autocomplete="tel"></label><label>Email<input name="newEmail" type="email" autocomplete="email"></label></fieldset>':'')+
+      '<label class="span">Vehicle<select name="vehicle" id="checkin-vehicle" required><option value="">Select vehicle</option>'+optionsVehicle(c,m.vehicleId||appointment?.vehicle)+'</select></label>'+
+      (!appointment?'<label class="span checkin-toggle"><input type="checkbox" name="newVehicle" onchange="toggleCheckInFields(this.form)"> Add a new vehicle here</label><fieldset class="span checkin-new-vehicle" hidden disabled><legend>New vehicle</legend><label>Year<input name="newYear" type="number" min="1886" max="2200"></label><label>Make<input name="newMake" required maxlength="100"></label><label>Model<input name="newModel" required maxlength="100"></label><label>VIN (optional)<input name="newVin" maxlength="17"></label><label>Plate (optional)<input name="newPlate" maxlength="20"></label></fieldset>':'')+
+      '<label class="span">Inspection checklist<select name="inspectionMode">'+[['full','Full inspection — 40 points'],['quick','Quick inspection — 10 points'],['skip','Diagnosis only — skip checklist']].map(([key,label])=>'<option value="'+key+'" '+(key===(data.inspectionSettings?.checklistMode||'full')?'selected':'')+'>'+label+'</option>').join('')+'</select><span class="sub">Skipped or omitted checks are disclosed to the customer. No results are preselected.</span></label>'+
       '<label class="span">Customer concerns / reason for visit<textarea name="concern" required placeholder="What did the customer bring the vehicle in for?">'+esc(appointment?.purpose||"")+'</textarea></label>'+
       '<label>Mileage in<input name="mileage" type="number" min="0" placeholder="Current odometer"></label>'+
       '<label>Technician<select name="tech"><option value="">Assign later</option>'+optionsStaff(soloOwner()?data.actor:"",["technician","owner"])+'</select></label>'+
@@ -1453,7 +1564,7 @@ renderModal = function() {
   }
   if(m?.type === "archiveInspection") {
     const r=roBy(m.id);
-    return modalWrap("Inspection report · "+r.num,'<p class="sub">Saved findings for '+esc(car(vehicle(r.vehicle)))+'</p>'+customerDiagnosisSummary(r.inspectionAssessment?.diagnosis)+
+    return modalWrap("Inspection report · "+r.num,(r.inspectionMode==='skip'?'<p class="notice">Diagnosis only. The vehicle checklist was skipped; other components were not assessed.</p>':r.inspectionMode==='quick'?'<p class="notice">Quick inspection — 10 selected points only.</p>':'')+'<p class="sub">Saved findings for '+esc(car(vehicle(r.vehicle)))+'</p>'+customerDiagnosisSummary(r.inspectionAssessment?.diagnosis)+
       '<ul class="archive-checks">'+(r.inspectionItems||[]).filter(i=>i.status!=="unchecked").map(i=>'<li><b>'+esc(i.label)+'</b> · '+esc({good:"Passed",watch:"Monitor",fix:"Needs repair",na:"N/A"}[i.status]||i.status)+(i.note?'<p>'+esc(i.note)+'</p>':'')+'</li>').join("")+'</ul><button class="btn primary" onclick="closeModal()">Done</button>',true);
   }
   if(m?.type === "archiveInvoice") {
@@ -1494,8 +1605,8 @@ roDetail=function(){
 roInspection=function(r) {
   if(techView())return techInspectionWizard(r);
   const items=(r.inspectionItems||[]).filter(i=>i.status!=="unchecked");
-  return '<div class="section-head"><h2>Inspection progress</h2>'+pill(items.length+'/40 recorded',r.stage==="inspection"?"blue":"green")+'</div>'+
-    '<p class="sub">'+(r.stage==="inspection"?'Diagnosis and the 40-point checklist are completed in the technician tools. This page shows their saved results.':'Inspection submitted. Price the findings from Price work, or review the recorded checks below.')+'</p>'+
+  return '<div class="section-head"><h2>Inspection progress</h2>'+pill(items.length+'/'+(r.inspectionItems||[]).length+' recorded',r.stage==="inspection"?"blue":"green")+'</div>'+
+    '<p class="sub">'+(r.stage==="inspection"?'Diagnosis and the selected checklist are completed in the technician tools. This page shows their saved results.':'Inspection submitted. Price the findings from Price work, or review the recorded checks below.')+'</p>'+
     (r.stage==="inspection"&&role()==="owner"?'<p class="notice">'+(r.tech===data.actor?'You are the assigned technician.':'The shop owner can also open the technician tools for this repair order.')+'</p><button class="btn primary" onclick="ui.technicianMode=true;goTab(\'diagnosis\')">Open diagnosis & inspection</button>':'')+
     '<details class="card card-pad" style="margin-top:16px"><summary>Recorded inspection checks ('+items.length+')</summary><ul class="archive-checks">'+items.map(i=>'<li><b>'+esc(i.label)+'</b> · '+esc({good:"Passed",watch:"Monitor",fix:"Needs repair",na:"N/A"}[i.status]||i.status)+(i.note?'<p>'+esc(i.note)+'</p>':'')+'</li>').join("")+'</ul></details>';
 };
@@ -1503,7 +1614,7 @@ roInspection=function(r) {
 roDocuments=function(r) {
   if(techView())return '<p class="notice">Customer financial documents are available to the front office.</p>';
   const versions=r.authorizationRecords||[];
-  const inspection=(r.inspectionItems||[]).some(i=>i.status!=="unchecked");
+  const inspection=!!r.inspectionAssessment?.diagnosis||(r.inspectionItems||[]).some(i=>i.status!=="unchecked");
   const row=(title,status,action)=>'<div class="item"><div class="item-main"><b>'+title+'</b><p class="secondarytext">'+status+'</p></div>'+action+'</div>';
   return '<div class="section-head"><h2>All RO documents</h2></div><p class="sub">Inspection, estimates, signed decisions, invoice and payment receipts stay with this repair order.</p><div class="stack">'+
     row("Inspection report",inspection?"Saved technician findings":"Available after the inspection starts",inspection?'<button class="btn" onclick="openModal(\'archiveInspection\',{id:\''+r.id+'\'})">View inspection report</button>':'')+
@@ -1580,3 +1691,52 @@ if(initialView.get("newCustomer")==="1" && role()!=="technician"){
   ui.page="customers";ui.selectedCustomer=null;ui.selectedVehicle=null;ui.modal={type:"customer"};
 }
 
+
+function toggleCheckInFields(form) {
+  const customerNew = !!form.elements.newCustomer?.checked;
+  if (customerNew) form.elements.newVehicle.checked = true;
+  const vehicleNew = !!form.elements.newVehicle?.checked;
+  form.elements.customer.disabled = customerNew;
+  form.elements.vehicle.disabled = customerNew || vehicleNew;
+  form.elements.newVehicle.disabled = customerNew;
+  for (const [selector, enabled] of [[".checkin-new-customer", customerNew], [".checkin-new-vehicle", vehicleNew]]) {
+    const fields = form.querySelector(selector);
+    fields.hidden = !enabled;
+    fields.disabled = !enabled;
+  }
+}
+
+// Serialize checkpoint changes so two fast taps cannot overwrite each other
+// with separate copies of the full inspection draft.
+const inspectionEditQueues = new Map();
+function queueInspectionEdit(id, edit) {
+  const next = (inspectionEditQueues.get(id)||Promise.resolve()).catch(()=>{}).then(edit);
+  inspectionEditQueues.set(id,next);
+  return next.finally(()=>{if(inspectionEditQueues.get(id)===next)inspectionEditQueues.delete(id);});
+}
+const directSetTechCheck=setTechCheck, directSaveTechCheckNote=saveTechCheckNote, directSaveDiagnosis=saveDiagnosis, directSubmitInspection=submitInspectionComplete;
+setTechCheck=(id,...args)=>queueInspectionEdit(id,()=>directSetTechCheck(id,...args));
+saveTechCheckNote=(id,...args)=>queueInspectionEdit(id,()=>directSaveTechCheckNote(id,...args));
+saveDiagnosis=(form,id)=>queueInspectionEdit(id,()=>directSaveDiagnosis(form,id));
+submitInspectionComplete=(id)=>queueInspectionEdit(id,()=>directSubmitInspection(id));
+techInspectionProgress=(r)=>(r.inspectionItems||[]).filter(i=>i.status!=="unchecked").length;
+techFindings=(r)=>(r.inspectionItems||[]).filter(i=>i.status==="fix"||i.status==="watch").map(i=>({id:i.key,name:i.label,note:i.note}));
+mediaThumbs=(r,key)=>(r.media||[]).filter(m=>m.kind==="photo"&&m.checkId===key).map(m=>'<img class="uploaded-photo-preview" src="'+esc(m.fileUrl)+'" alt="'+esc(m.caption||"Inspection evidence")+'">').join("");
+techInspectionWizard=function(r) {
+  const items=r.inspectionItems||[], count=techInspectionProgress(r), editable=techMayChange(r,"inspection"), t=ensureTech(r);
+  const groups=[...new Set(items.map(i=>i.section||"Inspection"))];
+  const gi=Math.min(Math.max(0,Number(ui.techGroup)||0),Math.max(0,groups.length-1));
+  const current=items.filter(i=>(i.section||"Inspection")===groups[gi]);
+  const allIn=current.every(i=>i.status!=="unchecked");
+  const complete=count===items.length && t.diagnosis.saved && !techFindings(r).some(f=>!f.note?.trim());
+  const title=r.inspectionMode==="skip"?"Diagnosis only — checklist skipped":r.inspectionMode==="quick"?"Quick 10-point vehicle inspection":"40-point vehicle inspection";
+  return '<div class="tech-section-label"><div><div class="eyebrow">TECHNICIAN · STEP 2 OF 3</div><h2>'+title+'</h2><p class="sub">'+(items.length?'Record a result for every selected item. Unchecked items remain uninspected.':'This RO does not include a vehicle checklist. The customer will see that other components were not assessed.')+'</p></div>'+pill(count+' / '+items.length+' checked',complete?'green':'blue')+'</div>'+
+    (items.length?'<div class="tech-inspection-top"><div class="tech-inspection-meter"><span style="width:'+count/items.length*100+'%"></span></div><div class="tech-inspection-groups" aria-label="Inspection categories">'+groups.map((g,i)=>'<button type="button" class="tech-group-pill '+(i===gi?'current':'')+'" aria-label="'+esc(g)+'" aria-current="'+(i===gi?'step':'false')+'" onclick="setTechGroup('+i+')">'+(i+1)+(items.filter(x=>x.section===g).every(x=>x.status!=="unchecked")?' ✓':'')+'</button>').join("")+'</div></div><h3>'+esc(groups[gi])+'</h3>':'')+
+    '<div class="tech-check-list">'+current.map(i=>'<section class="tech-check '+(i.status==='fix'||i.status==='watch'?'attention':'')+'" aria-label="'+esc(i.label)+'"><div class="tech-check-heading"><b>'+esc(i.label)+'</b></div><div class="tech-check-options" role="group" aria-label="Condition of '+esc(i.label)+'">'+[['good','✓ OK'],['watch','Monitor'],['fix','! Needs work'],['na','N/A']].map(([key,label])=>'<button type="button" '+(!editable?'disabled':'')+' class="tech-result-btn '+(i.status===key?'selected '+(key==='fix'||key==='watch'?'attention':key):'')+'" aria-pressed="'+(i.status===key)+'" onclick="setTechCheck(\''+r.id+'\',\''+i.key+'\',\''+(key==='fix'?'attention':key)+'\')">'+label+'</button>').join("")+'</div>'+(i.status==='fix'||i.status==='watch'?'<label class="tech-note-label">Finding / recommendation<textarea rows="2" '+(!editable?'disabled':'')+' onblur="saveTechCheckNote(\''+r.id+'\',\''+i.key+'\',this.value)">'+esc(i.note||'')+'</textarea></label>'+photoUploadControl(r,'inspection',i.key,'Add evidence photo')+mediaThumbs(r,i.key):'')+'</section>').join("")+'</div>'+
+    (gi<groups.length-1?'<button class="btn" '+(!allIn?'disabled':'')+' onclick="setTechGroup('+(gi+1)+')">Next section →</button>':'')+
+    '<div class="tech-bottom-panel"><h3>'+(count===items.length?'Checklist recorded':'Continue the inspection')+'</h3><p class="sub">'+techFindings(r).length+' item(s) need attention. '+(t.diagnosis.saved?'Diagnosis saved.':'Save the diagnostic findings first.')+'</p><button class="btn" onclick="goTab(\'media\')">Review photos & customer video</button><button class="btn primary" '+(!editable||!complete?'disabled':'')+' onclick="submitInspectionComplete(\''+r.id+'\')">Submit inspection → Notify advisor</button></div>';
+};
+const completeTechOverview=techOverview, completeTechMiniProgress=techMiniProgress, completeTechMedia=roMedia;
+techOverview=function(r){return completeTechOverview(r).replace('all 40 inspection checks',r.inspectionMode==='skip'?'the diagnosis only':(r.inspectionItems||[]).length+' selected inspection checks');};
+techMiniProgress=function(r){const html=completeTechMiniProgress(r);return r.inspectionMode==='full'?html:html.replaceAll('40',String((r.inspectionItems||[]).length));};
+roMedia=function(r){let html=completeTechMedia(r).replace('40 checks and a saved diagnosis are required.','The selected checklist and a saved diagnosis are required.');if((r.inspectionItems||[]).length!==40&&techInspectionProgress(r)===(r.inspectionItems||[]).length&&ensureTech(r).diagnosis.saved&&!techFindings(r).some(f=>!f.note?.trim()))html=html.replace('class="btn primary" disabled onclick="submitInspectionComplete','class="btn primary" onclick="submitInspectionComplete');return html;};

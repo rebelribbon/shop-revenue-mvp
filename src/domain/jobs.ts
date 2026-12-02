@@ -37,7 +37,9 @@ export const jobInput = z.object({
   inspectionFirst: z.boolean().optional(),
   // The approved 8×5 technician checklist is explicit: old ROs retain their
   // original inspection point identities and existing authorization records.
-  inspectionTemplateVersion: z.enum(["approved-2026"]).optional(),
+  inspectionTemplateVersion: z
+    .enum(["approved-2026", "quick-2026", "skip-2026"])
+    .optional(),
   advisorUserId: z.uuid().optional(),
   // Recurring work; absent for a one-time job.
   repeat: repeatInput.nullable().optional(),
