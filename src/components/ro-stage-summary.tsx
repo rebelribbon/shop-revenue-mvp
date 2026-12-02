@@ -260,7 +260,11 @@ export function RoStageSummary({
           invoiceAction
         ) : stage === "paid" && (releaseAction || released) ? (
           released ? (
-            <Link className="btn primary" href="/app/jobs">
+            <Link
+              className="btn primary"
+              data-ux-primary="true"
+              href="/app/jobs"
+            >
               Back to repair orders
             </Link>
           ) : (
