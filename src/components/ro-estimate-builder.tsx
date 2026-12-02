@@ -37,8 +37,7 @@ function fromJob(input: JobInput, rate: number, cost: number): Repair[] {
     labor: {
       ...line,
       sellRateCents: line.sellRateCents || rate,
-      costRateCents:
-        line.costRateCents ?? (line.fromInspection && cost ? cost : null),
+      costRateCents: line.costRateCents ?? (cost || null),
     },
     parts: [],
   }));
@@ -189,6 +188,16 @@ export function RoEstimateBuilder({
         (r.labor.fromInspection
           ? r.labor.sellRateCents > 0 && r.labor.costRateCents !== null
           : true) &&
+        // A repair the customer sees must cost something; remove the ones
+        // you won't charge for.
+        Math.round(
+          (r.labor.estimatedHoursHundredths * r.labor.sellRateCents) / 100,
+        ) +
+          r.parts.reduce(
+            (n, p) => n + Math.round(p.quantity * p.unitPriceCents),
+            0,
+          ) >
+          0 &&
         r.parts.every(
           (p) =>
             !!p.description.trim() &&
@@ -265,7 +274,16 @@ export function RoEstimateBuilder({
           aria-label={`Repair ${index + 1}`}
         >
           <div className="ro-estimate-repair-head">
-            <h3>{repair.name || `New repair ${index + 1}`}</h3>
+            <h3>
+              {repair.name || `New repair ${index + 1}`}
+              <small className="muted">
+                {" "}
+                ·{" "}
+                {repair.labor.fromInspection
+                  ? "Recommended from inspection"
+                  : "Customer’s request"}
+              </small>
+            </h3>
             <button
               type="button"
               className="btn secondary"
@@ -553,7 +571,8 @@ export function RoEstimateBuilder({
           </p>
           {!valid && (
             <p className="notice" role="note">
-              Each repair needs a name, a labor rate and your labor cost. Each
+              Each repair needs a name and a price (remove any you won’t charge
+              for). Repairs from the inspection also need your labor cost. Each
               part needs a name, your cost and a customer price.
             </p>
           )}

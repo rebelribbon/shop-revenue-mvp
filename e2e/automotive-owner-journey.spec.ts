@@ -83,6 +83,16 @@ test("owner uses native controls from appointment through explicit customer deci
       .first(),
   ).toBeVisible();
   await page.goto(`/app/jobs?edit=${jobId}`);
+  // The customer's concern is the first repair, marked as their request.
+  const concernRepair = page
+    .locator(".ro-estimate-repair")
+    .filter({ hasText: `Diagnose and repair: ${concern}` });
+  await expect(concernRepair).toContainText("Customer’s request");
+  // This journey prices the fix as separate repairs, so drop the placeholder.
+  await concernRepair
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(concernRepair).toHaveCount(0);
   for (const [index, description] of [
     "Replace front brake rotors",
     "Replace cabin air filter",
