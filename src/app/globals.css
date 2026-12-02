@@ -6411,7 +6411,7 @@ main.customer-index-page {
   .ro-mobile-focus .section-tabs {
     display: flex;
     overflow-x: auto;
-    gap: 0px;
+    gap: 8px;
     padding: 8px 0;
     scrollbar-width: none;
     white-space: nowrap;
