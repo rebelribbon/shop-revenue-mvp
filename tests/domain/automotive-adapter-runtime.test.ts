@@ -72,3 +72,12 @@ it("renders an empty diagnosis-only checklist without passing unchecked componen
   expect(html).toContain("other components were not assessed");
   expect(html).not.toContain('class="tech-check ');
 });
+
+it("does not submit or navigate away while evidence uploads are running", async () => {
+  const { context, requests } = runtime();
+  await runInContext(
+    `data.ros[0].inspectionItems.forEach(item=>item.status="good");data.ros[0].inspectionAssessment={diagnosis:"Confirmed concern",bay:"1",vehiclePickedUp:true};mediaTransfers.set("pending",{state:"uploading"});submitInspectionComplete(data.ros[0].id)`,
+    context,
+  );
+  expect(requests).toHaveLength(0);
+});

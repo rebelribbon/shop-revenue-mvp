@@ -158,6 +158,7 @@ submitInspection=function(form,id){
 submitInspectionComplete=async function(id){
   const r=roBy(id);
   if(!r || r.stage!=="inspection")return;
+  if(activeTransfers())return showInlineMessage("Wait for photo and video uploads to finish before submitting the inspection.");
   const items=r.inspectionItems || [], assessment=persistedInspectionAssessment(r);
   if(items.some(i=>i.status==="unchecked"))
     return showInlineMessage("Record every selected checkpoint before submitting.");
