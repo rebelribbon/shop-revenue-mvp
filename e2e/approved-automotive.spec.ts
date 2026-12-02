@@ -464,7 +464,8 @@ test("background photos retain unsaved findings, block leaving during upload and
   await page
     .getByRole("button", { name: "Save and exit", exact: true })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/app/jobs\\?job=${ro.id}$`));
+  // Save and exit returns the technician to their work list.
+  await expect(page).toHaveURL(/\/app\/tasks$/);
   await openMyInspection(page, ro.id);
   await expect(page.getByLabel(/^What did you find/).first()).toHaveValue(
     "Unsaved measured condition stays on screen.",

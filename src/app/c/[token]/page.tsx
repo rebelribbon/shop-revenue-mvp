@@ -197,19 +197,16 @@ export default async function CustomerPortalPage({
       )}
 
       <p className="muted">
-        Questions?{" "}
-        {p.shop.phone ? (
-          <a href={`tel:${p.shop.phone}`}>Call {formatPhone(p.shop.phone)}</a>
-        ) : (
-          "Contact the shop."
-        )}
-        {p.bookHref && (
-          <>
-            {" "}
-            · <a href={p.bookHref}>Book another visit</a>
-          </>
-        )}
+        Questions?{p.shop.phone ? "" : " Contact the shop."}
       </p>
+      {(p.shop.phone || p.bookHref) && (
+        <div className="money-actions">
+          {p.shop.phone && (
+            <a href={`tel:${p.shop.phone}`}>Call {formatPhone(p.shop.phone)}</a>
+          )}
+          {p.bookHref && <a href={p.bookHref}>Book another visit</a>}
+        </div>
+      )}
     </HydratedMain>
   );
 }

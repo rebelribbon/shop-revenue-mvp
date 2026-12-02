@@ -738,7 +738,7 @@ export default async function JobsPage({
                 : "New job"
               : labels.newJob
           : isAutomotive(type)
-            ? "Jobs"
+            ? "Repair orders"
             : labels.jobs}
       </h1>
 
@@ -1309,6 +1309,15 @@ export default async function JobsPage({
                         confirm="Record that the customer has picked up the vehicle and close this job?"
                         variant="secondary"
                       />
+                    )}
+                    {data.released && (
+                      <Link
+                        className="btn primary"
+                        data-ux-primary="true"
+                        href="/app/jobs"
+                      >
+                        Back to repair orders
+                      </Link>
                     )}
                   </section>
                 )}

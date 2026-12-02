@@ -139,6 +139,17 @@ jobs:
       - name: Require every acceptance batch
         if: always() && contains(steps.*.outcome, 'failure')
         run: exit 1
+      - name: Print page snapshots for failed browser tests
+        if: failure()
+        run: |
+          # Artifact downloads are not always available to reviewers. Print
+          # each failure's accessibility snapshot so the log is enough to act on.
+          find test-results -name error-context.md -print0 2>/dev/null |
+            while IFS= read -r -d '' f; do
+              echo "::group::$f"
+              head -200 "$f"
+              echo "::endgroup::"
+            done
       - if: failure()
         run: |
           tail -100 web.log
