@@ -35,6 +35,19 @@ export function CombinedCheckIn({
   const request = useRef(crypto.randomUUID());
   const fixed = !!initial.sourceAppointmentId;
   const own = options.vehicles.filter((v) => v.customerId === customer);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const shown = options.customers.filter(
+    (c) =>
+      c.id === customer || !needle || c.name.toLowerCase().includes(needle),
+  );
+  // Picking a customer with one vehicle picks the vehicle too.
+  const pickCustomer = (id: string) => {
+    const theirs = options.vehicles.filter((v) => v.customerId === id);
+    setCustomer(id);
+    setVehicle(theirs.length === 1 ? theirs[0].id : "");
+    setNewVehicle(theirs.length === 0);
+  };
   return (
     <form
       className="card stack"
@@ -160,24 +173,42 @@ export function CombinedCheckIn({
           </>
         ) : (
           <div>
+            {!fixed && options.customers.length > 5 && (
+              <>
+                <label htmlFor={`${uid}-customer-search`}>Find customer</label>
+                <input
+                  id={`${uid}-customer-search`}
+                  type="search"
+                  value={query}
+                  placeholder="Type part of a name"
+                  autoComplete="off"
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    const n = e.target.value.trim().toLowerCase();
+                    const hits = n
+                      ? options.customers.filter((c) =>
+                          c.name.toLowerCase().includes(n),
+                        )
+                      : [];
+                    if (hits.length === 1) pickCustomer(hits[0].id);
+                  }}
+                />
+              </>
+            )}
             <label htmlFor={`${uid}-customer`}>Customer</label>
             <select
               id={`${uid}-customer`}
               value={customer}
               required
               disabled={fixed}
-              onChange={(e) => {
-                setCustomer(e.target.value);
-                setVehicle("");
-                setNewVehicle(
-                  !options.vehicles.some(
-                    (v) => v.customerId === e.target.value,
-                  ),
-                );
-              }}
+              onChange={(e) => pickCustomer(e.target.value)}
             >
-              <option value="">Choose customer</option>
-              {options.customers.map((c) => (
+              <option value="">
+                {needle && !shown.length
+                  ? "No customer matches"
+                  : "Choose customer"}
+              </option>
+              {shown.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>

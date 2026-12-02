@@ -20,6 +20,7 @@ export function TechnicianRepairs({
   lines,
   initial,
   complete,
+  finishLabel = "Finish repairs & notify advisor",
 }: {
   jobId: string;
   versionId: string;
@@ -34,6 +35,8 @@ export function TechnicianRepairs({
   }[];
   initial?: RepairState;
   complete: boolean;
+  // When the same person is advisor and tech there's nobody to notify.
+  finishLabel?: string;
 }) {
   const ready = useActionHydration(),
     router = useRouter();
@@ -237,7 +240,7 @@ export function TechnicianRepairs({
               className={allDone ? "btn primary" : "btn secondary"}
               disabled={!allDone}
             >
-              Finish repairs & notify advisor
+              {finishLabel}
             </button>
           </fieldset>
         </form>

@@ -250,7 +250,7 @@ test("new owner completes all six setup screens and resumes saved progress @bill
     .getByRole("button", { name: "Save and continue", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Operating preferences" }),
+    page.getByRole("heading", { name: "Prices & tax" }),
   ).toBeVisible();
   // Reviewing an earlier step must not reset the saved resume point, and
   // continuing must still reach the contact form that applies those details.
@@ -283,7 +283,7 @@ test("new owner completes all six setup screens and resumes saved progress @bill
     await other.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
     await other.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(
-      other.getByRole("heading", { name: "Operating preferences" }),
+      other.getByRole("heading", { name: "Prices & tax" }),
     ).toBeVisible();
   } finally {
     await resumed.close();
@@ -294,12 +294,14 @@ test("new owner completes all six setup screens and resumes saved progress @bill
   await page.getByLabel("Sales tax (%)", { exact: true }).fill("8.25");
   await page.getByLabel(/I confirm this is the tax rate/).check();
   await page
-    .getByText("Optional: hourly prices and internal costs", { exact: true })
-    .click();
-  await page
-    .getByLabel("Labor selling rate ($/hour)", { exact: true })
+    .getByLabel("What you charge per labor hour ($)", { exact: true })
     .fill("125");
-  await page.getByLabel("Labor cost rate ($/hour)", { exact: true }).fill("40");
+  await page
+    .getByLabel("What a labor hour costs you ($, optional)", { exact: true })
+    .fill("40");
+  await page
+    .getByLabel("Parts markup on your cost (%, optional)", { exact: true })
+    .fill("50");
   const approval = page.getByLabel("Wording customers will sign", {
     exact: true,
   });

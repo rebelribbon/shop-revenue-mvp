@@ -10,6 +10,7 @@ import {
 } from "@/components/estimate-document";
 import { EstimateSignature } from "@/components/estimate-signature";
 import { CustomerPhotos } from "@/components/media-gallery";
+import { repairGroups } from "@/lib/repair-groups";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Review estimate | Shop Revenue",
@@ -114,14 +115,22 @@ export default async function PublicEstimatePage({
             })}
           </p>
           <ul>
-            {e.snapshot.lines.map((l) => (
-              <li key={l.id}>
-                {l.description}:{" "}
-                {e.authorization!.approvedLineIds.includes(l.id)
-                  ? "Approved"
-                  : "Declined"}
-              </li>
-            ))}
+            {repairGroups(e.snapshot.lines).map((group) => {
+              const ids = e.authorization!.approvedLineIds;
+              const approvedCount = group.lines.filter((l) =>
+                ids.includes(l.id),
+              ).length;
+              return (
+                <li key={group.id}>
+                  {group.label}:{" "}
+                  {approvedCount === group.lines.length
+                    ? "Approved"
+                    : approvedCount === 0
+                      ? "Declined"
+                      : "Partly approved"}
+                </li>
+              );
+            })}
           </ul>
           <p>{e.authorization.consentText}</p>
         </section>

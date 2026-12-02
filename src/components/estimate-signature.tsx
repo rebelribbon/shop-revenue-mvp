@@ -124,9 +124,15 @@ export function EstimateSignature({
     });
   }, [stepIndex]);
   const step: Step | null = steps.length ? steps[stepIndex] : null;
+  // On a revised estimate, work the customer already approved at the same
+  // price starts approved. They can still change it; anything new or
+  // re-priced waits for their decision.
+  const kept = (s.previouslyApprovedLineIds ?? []).filter((id) =>
+    s.lines.some((line) => line.id === id),
+  );
   const [choices, setChoices] = useState<
     Record<string, LineDecision["decision"]>
-  >({});
+  >(() => Object.fromEntries(kept.map((id) => [id, "approve" as const])));
   const [signature, setSignature] = useState<SignatureStrokes>([]);
   const [typedName, setTypedName] = useState("");
   const [useTyped, setUseTyped] = useState(false);
@@ -144,6 +150,12 @@ export function EstimateSignature({
   const complete = s.lines.every((l) => choices[l.id] !== undefined);
   const approveAll = (
     <div className="card">
+      {kept.length > 0 && (
+        <p className="notice ok">
+          Work you already approved at the same price is still marked Approve.
+          Decide the updated items below.
+        </p>
+      )}
       <button
         type="button"
         disabled={pending}
@@ -216,16 +228,22 @@ export function EstimateSignature({
       const id = parent?.id ?? line.id;
       groups.set(id, [...(groups.get(id) ?? []), line]);
     }
-    return [...groups.entries()].map(([id, grouped]) => ({
-      id,
-      lines: grouped,
-      label:
-        grouped.find((line) => line.kind === "labor")?.description ??
-        grouped[0].description,
-      total: grouped.reduce((total, line) => total + line.totalCents, 0),
-      recommendationSource: grouped.find((line) => line.recommendationSource)
-        ?.recommendationSource,
-    }));
+    const position = (grouped: EstimateSnapshot["lines"]) =>
+      lines.indexOf(
+        grouped.find((line) => line.kind === "labor") ?? grouped[0],
+      );
+    return [...groups.entries()]
+      .sort(([, a], [, b]) => position(a) - position(b))
+      .map(([id, grouped]) => ({
+        id,
+        lines: grouped,
+        label:
+          grouped.find((line) => line.kind === "labor")?.description ??
+          grouped[0].description,
+        total: grouped.reduce((total, line) => total + line.totalCents, 0),
+        recommendationSource: grouped.find((line) => line.recommendationSource)
+          ?.recommendationSource,
+      }));
   };
   const decide = (lines: EstimateSnapshot["lines"]) =>
     repairGroups(lines).map((group) => {
@@ -380,7 +398,7 @@ export function EstimateSignature({
             : signature;
           const r = await signEstimateAction({
             token,
-            name: useTyped ? typedName.trim() : f.get("name"),
+            name: typedName.trim(),
             decisions: s.lines.map((l) => ({
               id: l.id,
               decision: choices[l.id],
@@ -635,13 +653,11 @@ export function EstimateSignature({
             >
               <h3>Your authorization total</h3>
               <ul>
-                {s.lines
-                  .filter((line) => choices[line.id] === "approve")
-                  .map((line) => (
-                    <li key={line.id}>
-                      {line.description}: {money(line.totalCents)}
-                    </li>
-                  ))}
+                {repairGroups(approved).map((group) => (
+                  <li key={group.id}>
+                    {group.label}: {money(group.total)}
+                  </li>
+                ))}
               </ul>
               {!approved.length && <p>No work has been approved.</p>}
               <p>Approved work: {money(totals.subtotalCents)}</p>
@@ -650,15 +666,25 @@ export function EstimateSignature({
                 <strong>Total you authorize: {money(totals.totalCents)}</strong>
               </p>
               <p className="muted">
-                {approved.length} of {s.lines.length} priced items approved. The
-                full proposed estimate was {money(fullTotals.totalCents)}.
-                Signing does not collect payment. An invoice is sent separately
-                after approved work is completed.
+                {repairGroups(approved).length} of{" "}
+                {repairGroups(s.lines).length}{" "}
+                {repairGroups(s.lines).length === 1 ? "repair" : "repairs"}{" "}
+                approved. The full proposed estimate was{" "}
+                {money(fullTotals.totalCents)}. Signing does not collect
+                payment. An invoice is sent separately after approved work is
+                completed.
               </p>
             </section>
             <label>
               Your full name
-              <input name="name" required maxLength={200} autoComplete="name" />
+              <input
+                name="name"
+                required
+                maxLength={200}
+                autoComplete="name"
+                value={typedName}
+                onChange={(e) => setTypedName(e.target.value)}
+              />
             </label>
             <p id="signature-help">
               Draw your signature below using your finger, pen, or mouse.
@@ -766,19 +792,12 @@ export function EstimateSignature({
                 checked={useTyped}
                 onChange={(e) => setUseTyped(e.target.checked)}
               />{" "}
-              Type my name instead of drawing
+              Use my typed name as my signature instead of drawing
             </label>
-            {useTyped && (
-              <label>
-                Type your full name as your signature
-                <input
-                  value={typedName}
-                  onChange={(e) => setTypedName(e.target.value)}
-                  maxLength={200}
-                  required={useTyped}
-                  placeholder="Your full name"
-                />
-              </label>
+            {useTyped && typedValid && (
+              <p className="typed-signature" aria-label="Typed signature">
+                {typedName.trim()}
+              </p>
             )}
             <p className="muted">
               Authorization policy version {s.authorizationPolicy.version}

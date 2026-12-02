@@ -41,7 +41,8 @@ describe("automatic customer estimate revision history", () => {
     expect(changes).toContain("Front brake repair");
     expect(changes).toContain("$120.00");
     expect(changes).toContain("$150.00");
-    expect(changes).toContain("Estimate total");
+    expect(changes).toContain("New total");
+    expect(changes).not.toContain("unit price");
   });
   it("records new parts with the original labor untouched", () => {
     const updated: EstimateSnapshot = {
@@ -61,7 +62,7 @@ describe("automatic customer estimate revision history", () => {
       totalCents: 21800,
     };
     expect(automaticEstimateChanges(original, updated)).toContain(
-      "Added part: Front brake pads",
+      "Added Front brake pads ($98.00)",
     );
   });
   it("records a reissue without inventing price changes", () => {

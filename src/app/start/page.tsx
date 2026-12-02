@@ -11,6 +11,7 @@ import { refreshShopSubscription, shopBillingAccess } from "@/domain/billing";
 import { withTenant } from "@/db/tenant";
 import { ShopForm } from "./shop-form";
 import { resolveAuthorizationPolicy } from "@/domain/shop-authorization";
+import { getShopWorkflow } from "@/domain/shop-workflow";
 export default async function StartShop({ searchParams }: PageProps<"/start">) {
   const state = await getSessionState();
   if (state.kind === "anonymous") redirect("/sign-in?next=/start");
@@ -45,6 +46,7 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
               billing: await shopBillingAccess(tx),
               approvalReady: !!approval,
               approvalBody: approval?.body ?? null,
+              partsMarkup: (await getShopWorkflow(tx)).partsMarkup,
             };
           },
         )
@@ -115,6 +117,7 @@ export default async function StartShop({ searchParams }: PageProps<"/start">) {
           billingReturned={params.billing === "returned"}
           approvalReady={details?.approvalReady ?? false}
           approvalBody={details?.approvalBody}
+          partsMarkup={details?.partsMarkup ?? []}
         />
       ) : (
         <p>New business signup is being configured.</p>

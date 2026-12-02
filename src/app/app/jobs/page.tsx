@@ -967,7 +967,7 @@ export default async function JobsPage({
                 <div>
                   <p className="muted">
                     Customer-facing view · RO #
-                    {selected.id.slice(0, 8).toUpperCase()}
+                    {selected.id.replaceAll("-", "").slice(0, 6).toUpperCase()}
                   </p>
                   <h2>{selected.title}</h2>
                   <p>
@@ -1274,6 +1274,11 @@ export default async function JobsPage({
                             .filter(Boolean)
                             .join(" · ") || customerName}
                     </p>
+                    {auto && input.concerns && (
+                      <p className="ro-concern">
+                        <strong>Concern:</strong> {input.concerns}
+                      </p>
+                    )}
                   </div>
                   {flow && (
                     <span className={statusTone(statusOf(selected.id))}>
@@ -1372,55 +1377,6 @@ export default async function JobsPage({
                     {advisorAssignment}
                   </div>
                 </details>
-                <JobClock
-                  timeZone={data.profile.timezone}
-                  jobId={selected.id}
-                  running={
-                    data.clock
-                      ? {
-                          jobId: data.clock.jobId,
-                          startedAt: data.clock.startedAt.toISOString(),
-                        }
-                      : null
-                  }
-                />
-                {inspectionFirst && flow?.stage === "paid" && (
-                  <section className="card">
-                    <h2>
-                      {data.released
-                        ? "Vehicle released · job closed"
-                        : "Paid — ready for pickup"}
-                    </h2>
-                    <p>
-                      Actual payments and the customer receipt remain in this
-                      job’s documents.
-                    </p>
-                    {!data.released && s.actor.type !== "support" && (
-                      <ActionForm
-                        action={releaseAutomotiveRoAction}
-                        hidden={{ jobId: selected.id }}
-                        submitLabel="Release vehicle & close job"
-                        confirm="Record that the customer has picked up the vehicle and close this job?"
-                        variant="secondary"
-                      />
-                    )}
-                    {data.released && (
-                      <Link
-                        className="btn primary"
-                        data-ux-primary="true"
-                        href="/app/jobs"
-                      >
-                        Back to repair orders
-                      </Link>
-                    )}
-                  </section>
-                )}
-                <JobHold
-                  asOf={new Date().toISOString()}
-                  jobId={selected.id}
-                  initial={data.holds.get(selected.id)}
-                  readOnly={s.actor.type === "support"}
-                />
                 {inspectionFirst && (
                   <RoStageSummary
                     inspectionComplete={!!data.inspection?.complete}
@@ -1461,6 +1417,19 @@ export default async function JobsPage({
                     }
                     technicianName={
                       data.techs.find((t) => t.userId === data.assignee)?.name
+                    }
+                    released={!!data.released}
+                    releaseAction={
+                      flow?.stage === "paid" &&
+                      !data.released &&
+                      s.actor.type !== "support" ? (
+                        <ActionForm
+                          action={releaseAutomotiveRoAction}
+                          hidden={{ jobId: selected.id }}
+                          submitLabel="Release vehicle & close job"
+                          confirm="Record that the customer has picked up the vehicle and close this job?"
+                        />
+                      ) : undefined
                     }
                     stepWork={
                       // The same person is advisor and technician: do the
@@ -1506,11 +1475,38 @@ export default async function JobsPage({
                             }))}
                             initial={data.repairState}
                             complete={flow.work === "completed"}
+                            finishLabel={
+                              data.advisorId && data.advisorId !== s.actor.id
+                                ? "Finish repairs & notify advisor"
+                                : "Finish repairs"
+                            }
                           />
                         ) : undefined
                       ) : undefined
                     }
                   />
+                )}
+                {!data.released && (
+                  <>
+                    <JobClock
+                      timeZone={data.profile.timezone}
+                      jobId={selected.id}
+                      running={
+                        data.clock
+                          ? {
+                              jobId: data.clock.jobId,
+                              startedAt: data.clock.startedAt.toISOString(),
+                            }
+                          : null
+                      }
+                    />
+                    <JobHold
+                      asOf={new Date().toISOString()}
+                      jobId={selected.id}
+                      initial={data.holds.get(selected.id)}
+                      readOnly={s.actor.type === "support"}
+                    />
+                  </>
                 )}
                 {auto &&
                   flow?.latest?.authorization &&

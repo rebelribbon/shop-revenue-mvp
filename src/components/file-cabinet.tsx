@@ -1,7 +1,7 @@
 "use client";
 
 import { lineName, repairGroups } from "@/lib/repair-groups";
-import { useEffect, useMemo, useState, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState, Fragment } from "react";
 import type { CabinetItem } from "@/domain/documents";
 import { prepareDocumentShare } from "@/server/actions/document-sharing";
 import {
@@ -88,7 +88,14 @@ export function FileCabinet({
       year: "numeric",
     });
 
+  // Only follow the preview when someone opens a document. On page load the
+  // RO's current step is what matters, so don't yank the page down to it.
+  const firstPreview = useRef(true);
   useEffect(() => {
+    if (firstPreview.current) {
+      firstPreview.current = false;
+      return;
+    }
     if (showPreview && !embeddedReview) {
       document.querySelector(".docs-preview-pane")?.scrollIntoView({
         behavior: "smooth",
