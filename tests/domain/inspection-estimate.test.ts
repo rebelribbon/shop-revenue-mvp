@@ -77,4 +77,34 @@ describe("advisor estimate from submitted vehicle inspection", () => {
       withInspectionRecommendations(job, [{ ...item, addedToJob: true }]).labor,
     ).toHaveLength(0);
   });
+
+  it("puts the customer's concern first as requested work, once", () => {
+    const [first] = inspectionTemplate("automotive");
+    const item = {
+      ...first,
+      status: "fix" as const,
+      note: "Pads at 2 mm",
+      recommendedWork: "Replace front brake pads",
+    };
+    const withConcern = { ...job, concerns: "Vibration at highway speed" };
+    const draft = withInspectionRecommendations(withConcern, [item]);
+    expect(draft.labor.map((l) => l.description)).toEqual([
+      "Diagnose and repair: Vibration at highway speed",
+      "Replace front brake pads",
+    ]);
+    expect(draft.labor[0].fromInspection).toBeFalsy();
+    expect(draft.labor[1].fromInspection).toBe(true);
+    // Reopening the builder does not add the concern again.
+    expect(withInspectionRecommendations(draft, [item]).labor).toHaveLength(2);
+    // A job that already has requested work keeps it as the request.
+    const priced = {
+      ...withConcern,
+      labor: [{ ...draft.labor[0], description: "Balance tires" }],
+    };
+    expect(
+      withInspectionRecommendations(priced, [item]).labor.map(
+        (l) => l.description,
+      ),
+    ).toEqual(["Balance tires", "Replace front brake pads"]);
+  });
 });

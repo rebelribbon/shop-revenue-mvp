@@ -77,18 +77,42 @@ test("owner uses native controls from appointment through explicit customer deci
   await page
     .getByRole("button", { name: "Submit inspection to advisor", exact: true })
     .click();
+  // Submitting moves the RO on to pricing; the confirmation may already be
+  // replaced by the next step.
   await expect(
     page
       .getByText("Inspection submitted to the advisor.", { exact: true })
+      .or(
+        page.getByRole("heading", {
+          name: "Price the inspection recommendations",
+          exact: true,
+        }),
+      )
       .first(),
   ).toBeVisible();
   await page.goto(`/app/jobs?edit=${jobId}`);
+  // The customer's concern is the first repair, marked as their request.
+  const concernRepair = page
+    .locator(".ro-estimate-repair")
+    .filter({ hasText: `Diagnose and repair: ${concern}` });
+  await expect(concernRepair).toContainText("Customer’s request");
+  // This journey prices the fix as separate repairs, so drop the placeholder.
+  await concernRepair
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(concernRepair).toHaveCount(0);
   for (const [index, description] of [
     "Replace front brake rotors",
     "Replace cabin air filter",
   ].entries()) {
+    // The rotors answer the customer's concern; the filter is an upsell.
     await page
-      .getByRole("button", { name: "+ Add another repair", exact: true })
+      .getByRole("button", {
+        name: index
+          ? "+ Add a recommendation"
+          : "+ Add something the customer asked for",
+        exact: true,
+      })
       .click();
     // Every repair stays on one page; work in the one just added.
     const repair = page.locator(".ro-estimate-repair").last();
@@ -181,7 +205,7 @@ test("owner uses native controls from appointment through explicit customer deci
   } finally {
     await customer.close();
   }
-  await page.goto(`/app/jobs?job=${jobId}&mode=technician`);
+  await page.goto(`/app/jobs?job=${jobId}`);
   const repairs = page.getByRole("region", {
     name: "Approved repairs",
     exact: true,
@@ -216,7 +240,10 @@ test("owner uses native controls from appointment through explicit customer deci
       exact: true,
     })
     .click();
-  await expect(repairs.getByText(/Repair work is complete/)).toBeVisible();
+  // Finishing moves the RO straight on to invoicing.
+  await expect(
+    page.getByRole("button", { name: /^Create invoice · \$/ }),
+  ).toBeVisible();
   await page.goto(jobUrl);
   const workflow = page.getByRole("region", {
     name: "Job workflow",

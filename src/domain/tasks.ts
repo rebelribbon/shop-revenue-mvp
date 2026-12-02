@@ -80,9 +80,9 @@ const HANDOFF_TEXT: Record<
 };
 
 function handoffTask(h: JobHandoff, today: string): TaskRow {
-  const technicianStep =
-    h.stage === "inspect_vehicle" || h.stage === "perform_work";
-  const roHref = `/app/jobs?job=${h.jobId}${technicianStep ? "&mode=technician" : ""}`;
+  // Technicians always get the technician view; anyone else assigned to the
+  // step does it in place on the RO, so the link is the same for both.
+  const roHref = `/app/jobs?job=${h.jobId}`;
   return {
     key: `handoff:${h.jobId}:${h.stage}`,
     source: "work",

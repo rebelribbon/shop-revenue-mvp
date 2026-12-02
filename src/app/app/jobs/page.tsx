@@ -853,6 +853,7 @@ export default async function JobsPage({
             <RoEstimateBuilder
               key={selected.version}
               markup={data.workflowSettings.partsMarkup}
+              commonJobs={data.commonJobs}
               initial={jobInput.parse(estimateInitial)}
               laborRateCents={data.profile?.laborSellRateCents}
               laborCostCents={data.profile?.laborCostRateCents}
@@ -1322,14 +1323,6 @@ export default async function JobsPage({
                       </div>
                     )}
                     {advisorAssignment}
-                    {s.role === "owner" && data.assignee === s.actor.id && (
-                      <Link
-                        className="btn secondary"
-                        href={`/app/jobs?job=${selected.id}&mode=technician`}
-                      >
-                        Work this RO as technician
-                      </Link>
-                    )}
                   </div>
                 </details>
                 <JobClock
@@ -1419,10 +1412,56 @@ export default async function JobsPage({
                         />
                       ) : undefined
                     }
-                    technicianHref={
-                      s.role === "owner" && data.assignee === s.actor.id
-                        ? `/app/jobs?job=${selected.id}&mode=technician`
-                        : undefined
+                    technicianName={
+                      data.techs.find((t) => t.userId === data.assignee)?.name
+                    }
+                    stepWork={
+                      // The same person is advisor and technician: do the
+                      // technician's step right here, no separate view.
+                      s.actor.type === "user" &&
+                      data.assignee === s.actor.id &&
+                      input ? (
+                        !data.inspection?.complete && !flow?.latest ? (
+                          data.inspection && (
+                            <InspectionForm
+                              key={`inline-${selected.id}`}
+                              jobId={selected.id}
+                              customerId={input.customerId}
+                              vehicleId={input.vehicleId ?? null}
+                              serviceAssetId={input.serviceAssetId ?? null}
+                              initial={data.inspection.items}
+                              initialAssessment={data.inspection.assessment}
+                              automotive={auto}
+                              mediaRequirements={
+                                data.profile?.inspectionMediaRequirements ?? {
+                                  photos: false,
+                                  videos: false,
+                                }
+                              }
+                              exitHref="/app/jobs"
+                              readOnly={false}
+                            />
+                          )
+                        ) : flow?.latest?.authorization &&
+                          ["ready", "working"].includes(flow.stage) ? (
+                          <TechnicianRepairs
+                            key={`inline-${flow.latest.estimate.id}`}
+                            jobId={selected.id}
+                            versionId={flow.latest.estimate.id}
+                            customerId={input.customerId}
+                            vehicleId={input.vehicleId}
+                            lines={flow.approved.map((l) => ({
+                              id: l.id,
+                              description: l.description,
+                              kind: l.kind,
+                              quantity: l.quantity,
+                              totalCents: l.totalCents,
+                            }))}
+                            initial={data.repairState}
+                            complete={flow.work === "completed"}
+                          />
+                        ) : undefined
+                      ) : undefined
                     }
                   />
                 )}
@@ -2144,9 +2183,11 @@ export default async function JobsPage({
                               canEditEstimate={!selected.documentOnly}
                               inspectionFirst={inspectionFirst}
                               technicianHref={
+                                // Owners who are also the technician repair
+                                // in the step panel at the top of this RO.
                                 s.role === "owner" &&
                                 data.assignee === s.actor.id
-                                  ? `/app/jobs?job=${selected.id}&mode=technician`
+                                  ? "#ro-stage-work"
                                   : undefined
                               }
                             />

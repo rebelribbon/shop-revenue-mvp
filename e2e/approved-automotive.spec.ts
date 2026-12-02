@@ -93,8 +93,9 @@ test("solo owner starts the assigned diagnosis without a separate employee login
   await signInAutomotive(page);
   const ro = await createNativeRo(page);
   await openMyInspection(page, ro.id);
+  // The owner is the technician, so the step is done right on the RO.
   await expect(
-    page.getByRole("heading", { name: "My technician work", exact: true }),
+    page.getByRole("heading", { name: "Inspect the vehicle", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText(/Diagnosis only — checklist skipped/),
@@ -111,9 +112,17 @@ test("solo owner starts the assigned diagnosis without a separate employee login
   await page
     .getByRole("button", { name: "Submit inspection to advisor", exact: true })
     .click();
+  // Submitting moves the RO on to pricing; the confirmation may already be
+  // replaced by the next step.
   await expect(
     page
       .getByText("Inspection submitted to the advisor.", { exact: true })
+      .or(
+        page.getByRole("heading", {
+          name: "Price the inspection recommendations",
+          exact: true,
+        }),
+      )
       .first(),
   ).toBeVisible();
 });
@@ -353,6 +362,10 @@ test("the job clock survives reload and holds show the saved reason and age", as
   await page
     .getByRole("button", { name: "Save work status", exact: true })
     .click();
+  // Reload only after the hold is saved.
+  await expect(
+    page.getByRole("region", { name: "Job hold", exact: true }),
+  ).toContainText("Hold saved");
   await page.reload();
   await expect(
     page.getByRole("region", { name: "Job hold", exact: true }),
@@ -464,8 +477,8 @@ test("background photos retain unsaved findings, block leaving during upload and
   await page
     .getByRole("button", { name: "Save and exit", exact: true })
     .click();
-  // Save and exit returns the technician to their work list.
-  await expect(page).toHaveURL(/\/app\/tasks$/);
+  // Saving and exiting the in-place inspection returns to the RO list.
+  await expect(page).toHaveURL(/\/app\/jobs$/);
   await openMyInspection(page, ro.id);
   await expect(page.getByLabel(/^What did you find/).first()).toHaveValue(
     "Unsaved measured condition stays on screen.",

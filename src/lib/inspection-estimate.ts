@@ -19,6 +19,27 @@ export function withInspectionRecommendations(
     initial.labor.map((line) => line.description.trim().toLocaleLowerCase()),
   );
   const labor = [...initial.labor];
+  // What the customer came in for is the first repair on the estimate, shown
+  // to them as "Work you originally requested". Findings follow it as
+  // recommendations.
+  const concern = initial.concerns?.trim().split("\n")[0]?.trim();
+  const requested = labor.some(
+    (line) =>
+      !line.fromInspection &&
+      !line.recommendationSource &&
+      !line.recommendationId,
+  );
+  if (concern && !requested) {
+    const description = `Diagnose and repair: ${concern}`.slice(0, 130);
+    existing.add(description.toLocaleLowerCase());
+    labor.unshift({
+      description,
+      estimatedHoursHundredths: 100,
+      actualHoursHundredths: null,
+      sellRateCents: 0,
+      costRateCents: null,
+    });
+  }
   for (const item of items) {
     if (item.status !== "watch" && item.status !== "fix") continue;
     if (item.addedToJob) continue;

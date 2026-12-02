@@ -37,8 +37,7 @@ function fromJob(input: JobInput, rate: number, cost: number): Repair[] {
     labor: {
       ...line,
       sellRateCents: line.sellRateCents || rate,
-      costRateCents:
-        line.costRateCents ?? (line.fromInspection && cost ? cost : null),
+      costRateCents: line.costRateCents ?? (cost || null),
     },
     parts: [],
   }));
@@ -75,7 +74,12 @@ function fromJob(input: JobInput, rate: number, cost: number): Repair[] {
   return repairs;
 }
 
-function newRepair(index: number, rate: number, cost: number): Repair {
+function newRepair(
+  index: number,
+  rate: number,
+  cost: number,
+  recommended: boolean,
+): Repair {
   return {
     id: "new-" + index + "-" + crypto.randomUUID(),
     name: "",
@@ -84,11 +88,20 @@ function newRepair(index: number, rate: number, cost: number): Repair {
       estimatedHoursHundredths: 100,
       actualHoursHundredths: null,
       sellRateCents: rate,
-      costRateCents: cost,
+      costRateCents: cost || null,
+      // Work the advisor adds is shown to the customer as a shop
+      // recommendation, apart from what they came in for.
+      ...(recommended ? { recommendationSource: "advisor" as const } : {}),
     },
     parts: [],
   };
 }
+const sourceLabel = (labor: Labor) =>
+  labor.fromInspection || labor.recommendationSource === "inspection"
+    ? "Recommended from inspection"
+    : labor.recommendationSource || labor.recommendationId
+      ? "Recommended by the shop"
+      : "Customer’s request";
 
 export function RoEstimateBuilder({
   initial,
@@ -96,8 +109,11 @@ export function RoEstimateBuilder({
   laborCostCents = 0,
   partsTaxable = true,
   markup = [],
+  commonJobs = [],
 }: {
   initial: JobInput;
+  // Saved jobs the advisor can add as recommendations.
+  commonJobs?: { id: string; name: string; parts: Part[]; labor: Labor[] }[];
   markup?: MarkupTier[];
   laborRateCents?: number;
   laborCostCents?: number;
@@ -145,6 +161,60 @@ export function RoEstimateBuilder({
     );
     setMessage("");
   }
+  const fallbackRate = (current: Repair[]) =>
+    laborRateCents ||
+    current.find((r) => r.labor.sellRateCents)?.labor.sellRateCents ||
+    0;
+  const fallbackCost = (current: Repair[]) =>
+    laborCostCents ||
+    current.find((r) => r.labor.costRateCents)?.labor.costRateCents ||
+    0;
+  function addRepair(recommended: boolean) {
+    setRepairs((current) => [
+      ...current,
+      newRepair(
+        current.length + 1,
+        fallbackRate(current),
+        fallbackCost(current),
+        recommended,
+      ),
+    ]);
+  }
+  function addCommonJob(job: { name: string; parts: Part[]; labor: Labor[] }) {
+    setRepairs((current) => {
+      const labor = job.labor.length
+        ? job.labor
+        : [
+            {
+              description: job.name,
+              estimatedHoursHundredths: 0,
+              actualHoursHundredths: null,
+              sellRateCents: fallbackRate(current),
+              costRateCents: fallbackCost(current) || null,
+            },
+          ];
+      const added = labor.map((line, i) => ({
+        id: "common-" + crypto.randomUUID(),
+        name: (labor.length === 1 ? job.name : line.description).slice(0, 130),
+        labor: {
+          ...line,
+          description: "",
+          actualHoursHundredths: null,
+          fromInspection: false,
+          recommendationSource: "advisor" as const,
+        },
+        parts:
+          i === 0
+            ? job.parts.map((p) => ({
+                ...p,
+                description: p.description.slice(0, 65),
+              }))
+            : [],
+      }));
+      return [...current, ...added];
+    });
+    setMessage("");
+  }
   // Price follows cost through the shop's markup tiers until the advisor
   // types a price of their own.
   function setPartCost(id: string, partIndex: number, value: number | null) {
@@ -189,6 +259,16 @@ export function RoEstimateBuilder({
         (r.labor.fromInspection
           ? r.labor.sellRateCents > 0 && r.labor.costRateCents !== null
           : true) &&
+        // A repair the customer sees must cost something; remove the ones
+        // you won't charge for.
+        Math.round(
+          (r.labor.estimatedHoursHundredths * r.labor.sellRateCents) / 100,
+        ) +
+          r.parts.reduce(
+            (n, p) => n + Math.round(p.quantity * p.unitPriceCents),
+            0,
+          ) >
+          0 &&
         r.parts.every(
           (p) =>
             !!p.description.trim() &&
@@ -213,6 +293,9 @@ export function RoEstimateBuilder({
               200,
             ),
             fromInspection: Boolean(r.labor.fromInspection),
+            ...(r.labor.recommendationSource
+              ? { recommendationSource: r.labor.recommendationSource }
+              : {}),
           })),
         ),
         labor: repairs.map((r) => ({
@@ -265,7 +348,10 @@ export function RoEstimateBuilder({
           aria-label={`Repair ${index + 1}`}
         >
           <div className="ro-estimate-repair-head">
-            <h3>{repair.name || `New repair ${index + 1}`}</h3>
+            <h3>
+              {repair.name || `New repair ${index + 1}`}
+              <small className="muted"> · {sourceLabel(repair.labor)}</small>
+            </h3>
             <button
               type="button"
               className="btn secondary"
@@ -523,25 +609,41 @@ export function RoEstimateBuilder({
           type="button"
           className="btn secondary"
           disabled={!ready || pending}
-          onClick={() => {
-            setRepairs((current) => [
-              ...current,
-              newRepair(
-                current.length + 1,
-                laborRateCents ||
-                  current.find((r) => r.labor.sellRateCents)?.labor
-                    .sellRateCents ||
-                  0,
-                laborCostCents ||
-                  current.find((r) => r.labor.costRateCents)?.labor
-                    .costRateCents ||
-                  0,
-              ),
-            ]);
-          }}
+          onClick={() => addRepair(true)}
         >
-          + Add another repair
+          + Add a recommendation
         </button>
+        <button
+          type="button"
+          className="btn secondary"
+          disabled={!ready || pending}
+          onClick={() => addRepair(false)}
+        >
+          + Add something the customer asked for
+        </button>
+        {commonJobs.length > 0 && (
+          <div className="ro-common-job">
+            <label htmlFor="ro-common-job">
+              Add a saved job as a recommendation
+            </label>
+            <select
+              id="ro-common-job"
+              value=""
+              disabled={!ready || pending}
+              onChange={(e) => {
+                const job = commonJobs.find((c) => c.id === e.target.value);
+                if (job) addCommonJob(job);
+              }}
+            >
+              <option value="">Choose saved job</option>
+              {commonJobs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
       {
         <section className="ro-estimate-save">
@@ -553,7 +655,8 @@ export function RoEstimateBuilder({
           </p>
           {!valid && (
             <p className="notice" role="note">
-              Each repair needs a name, a labor rate and your labor cost. Each
+              Each repair needs a name and a price (remove any you won’t charge
+              for). Repairs from the inspection also need your labor cost. Each
               part needs a name, your cost and a customer price.
             </p>
           )}
