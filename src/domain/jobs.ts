@@ -239,6 +239,10 @@ export async function createJob(tx: TenantTx, input: JobInput) {
         "Job changed. Refresh before revising it.",
       );
     const original = jobInput.parse(prior.data);
+    // Pricing revisions cannot change the inspection scope frozen at check-in.
+    // Older editors may omit these fields; keep the original values either way.
+    data.inspectionFirst = original.inspectionFirst;
+    data.inspectionTemplateVersion = original.inspectionTemplateVersion;
     if (
       original.customerId !== data.customerId ||
       original.vehicleId !== data.vehicleId ||

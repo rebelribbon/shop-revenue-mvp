@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { withTenant } from "@/db/tenant";
 import { customer, vehicle } from "@/db/schema";
-import { getJob, jobInput, listJobs } from "@/domain/jobs";
+import { createJob, getJob, jobInput, listJobs } from "@/domain/jobs";
 import { getInspection, saveInspection } from "@/domain/inspections";
 import { setInspectionMediaRequirements } from "@/domain/inspection-media-settings";
 import { checkInAction } from "@/server/actions/check-in";
@@ -74,6 +74,15 @@ it("rolls back a failed combined check-in and replays a completed request withou
   const job = await run((tx) => getJob(tx, made.data.id));
   expect(jobInput.parse(job!.data).inspectionTemplateVersion).toBe(
     "quick-2026",
+  );
+  await run((tx) =>
+    createJob(tx, {
+      ...jobInput.parse(job!.data),
+      jobId: made.data.id,
+      expectedVersion: job!.version,
+      inspectionFirst: false,
+      inspectionTemplateVersion: "skip-2026",
+    }),
   );
   const blank = await run((tx) => getInspection(tx, made.data.id));
   expect(blank.items).toHaveLength(10);
