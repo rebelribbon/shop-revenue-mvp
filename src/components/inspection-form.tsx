@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { tireReadings } from "@/lib/inspection-templates";
 import { diagnosisText } from "@/lib/diagnosis-text";
 import { useMediaTransfers } from "./media-transfers";
 import { FINDING_BLANK, findingSuggestions } from "@/lib/shop-workflow";
@@ -490,40 +491,41 @@ export function InspectionForm({
                     </details>
                   </div>
                 )}
-                {(item.key === "tire_pressure" || item.key === "tire_tread") &&
-                  item.status !== "na" &&
-                  item.status !== "unchecked" && (
+                {(() => {
+                  const readings = tireReadings(item);
+                  if (
+                    !readings ||
+                    item.status === "na" ||
+                    item.status === "unchecked"
+                  )
+                    return null;
+                  return (
                     <div className="inspection-readings">
                       <p>
-                        <strong>
-                          {item.key === "tire_pressure"
-                            ? "PSI"
-                            : "Tread depth (32nds)"}
-                        </strong>
+                        <strong>{readings.heading}</strong>
                       </p>
-                      {(["lf", "rf", "lr", "rr", "spare"] as const).map(
-                        (position) => (
-                          <label key={position}>
-                            {position.toUpperCase()}
-                            <input
-                              type="number"
-                              min="0"
-                              inputMode="decimal"
-                              value={item.measurements?.[position] ?? ""}
-                              onChange={(e) =>
-                                update(item.key, {
-                                  measurements: {
-                                    ...item.measurements,
-                                    [position]: e.target.value,
-                                  },
-                                })
-                              }
-                            />
-                          </label>
-                        ),
-                      )}
+                      {readings.positions.map((position) => (
+                        <label key={position}>
+                          {position.toUpperCase()}
+                          <input
+                            type="number"
+                            min="0"
+                            inputMode="decimal"
+                            value={item.measurements?.[position] ?? ""}
+                            onChange={(e) =>
+                              update(item.key, {
+                                measurements: {
+                                  ...item.measurements,
+                                  [position]: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
                     </div>
-                  )}
+                  );
+                })()}
               </fieldset>
             </div>
           ))}

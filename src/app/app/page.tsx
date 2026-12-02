@@ -97,6 +97,16 @@ export default async function HomePage({
         ...pipe.columns.estimate.filter((c) => c.status === "draft"),
       ].filter((c) => c.techId === me).length
     : 0;
+  // Older shops predate the business-type flag; one already doing work has
+  // clearly picked its type, so don't nag about it.
+  const hasWork =
+    t.estimate.count +
+      t.approved.count +
+      t.working.count +
+      t.invoice.count +
+      t.unpaid.count >
+    0;
+  const typeMissing = !profile?.businessTypeSelected && !hasWork;
   const myVisits = me ? open.filter((a) => a.assignedUserId === me).length : 0;
   const notScheduled = pipe.columns.approved.filter(
     (c) => c.status === "won",
@@ -169,14 +179,12 @@ export default async function HomePage({
         {labels.newJob}
       </Link>
       {s.role === "owner" &&
-        (!profile?.businessTypeSelected ||
-          !profile?.phoneE164 ||
-          !profile.addressLine1) && (
+        (typeMissing || !profile?.phoneE164 || !profile.addressLine1) && (
           <p className="setup-line">
             <Link href="/app/settings/business">
               Add{" "}
               {[
-                !profile?.businessTypeSelected && "business type",
+                typeMissing && "business type",
                 !profile?.phoneE164 && "business phone",
                 !profile?.addressLine1 && "business address",
               ]
@@ -256,12 +264,10 @@ export default async function HomePage({
           </p>
         </section>
       )}
-      {summary && (
+      {/* Money collected is already in the owner money card above. */}
+      {((won && Number(won.direct) + Number(won.influenced) > 0) ||
+        (recurring && recurring.plans > 0)) && (
         <p className="money-line">
-          <Link href="/app/money">
-            Collected this month{" "}
-            <strong>{formatMoney(summary.collectedCents)}</strong>
-          </Link>
           {won && Number(won.direct) + Number(won.influenced) > 0 && (
             <Link href="/app/revenue" className="won-back">
               Won back this month{" "}
@@ -332,7 +338,9 @@ export default async function HomePage({
                   {a.status === "completed"
                     ? "Done"
                     : a.status === "cancelled"
-                      ? "Skipped"
+                      ? a.servicePlanId
+                        ? "Skipped"
+                        : "Cancelled"
                       : a.status === "no_show"
                         ? "No-show"
                         : "To do"}

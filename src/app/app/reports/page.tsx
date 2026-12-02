@@ -57,8 +57,9 @@ export default async function ReportsPage({
     );
   }
   const p = await searchParams;
+  // Owners open Reports to see money first.
   const key = (REPORTS.find((r) => r.key === p.report)?.key ??
-    "appointments") as ReportKey;
+    "sales") as ReportKey;
   const { report, range, preset, saved } = await withTenant(
     s.businessId,
     s.actor,

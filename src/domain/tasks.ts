@@ -90,7 +90,7 @@ function handoffTask(h: JobHandoff, today: string): TaskRow {
     kindLabel: "Assigned RO",
     subjectId: h.jobId,
     customerId: null,
-    customerName: null,
+    customerName: h.customerName ?? null,
     title: HANDOFF_TEXT[h.stage].title,
     detail: h.title,
     amountCents: null,

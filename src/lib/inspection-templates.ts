@@ -115,3 +115,36 @@ export const STATUS_LABELS: Record<InspectionStatus, string> = {
   na: "N/A",
   unchecked: "Not checked",
 };
+
+export type TirePosition = "lf" | "rf" | "lr" | "rr" | "spare";
+/** Which tire readings an inspection point takes, if any. Works for the
+ * legacy keys and the approved 40/10-point labels. */
+export function tireReadings(item: { key: string; label: string }): {
+  heading: string;
+  unit: string;
+  positions: TirePosition[];
+} | null {
+  const label = item.label.toLowerCase();
+  if (item.key === "tire_pressure" || /tire pressure/.test(label))
+    return {
+      heading: "Tire pressure (PSI)",
+      unit: "PSI",
+      positions: ["lf", "rf", "lr", "rr", "spare"],
+    };
+  if (item.key === "tire_tread" || /tire tread/.test(label)) {
+    const one = (
+      [
+        ["left front", "lf"],
+        ["right front", "rf"],
+        ["left rear", "lr"],
+        ["right rear", "rr"],
+      ] as const
+    ).find(([words]) => label.includes(words));
+    return {
+      heading: "Tread depth (32nds)",
+      unit: "/32",
+      positions: one ? [one[1]] : ["lf", "rf", "lr", "rr", "spare"],
+    };
+  }
+  return null;
+}
