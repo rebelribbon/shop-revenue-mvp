@@ -7,10 +7,12 @@ export function Authenticator({
   factors,
   next,
   verified,
+  canRemember = false,
 }: {
   factors: { id: string; name: string }[];
   next: string;
   verified: boolean;
+  canRemember?: boolean;
 }) {
   const [factorId, setFactor] = useState(factors[0]?.id ?? ""),
     [qr, setQr] = useState(""),
@@ -130,9 +132,15 @@ export function Authenticator({
                 const code = String(
                   new FormData(e.currentTarget).get("code") ?? "",
                 );
+                const rememberDevice =
+                  new FormData(e.currentTarget).get("rememberDevice") === "on";
                 start(async () => {
                   try {
-                    const r = await verifyAuthenticator({ factorId, code });
+                    const r = await verifyAuthenticator({
+                      factorId,
+                      code,
+                      rememberDevice,
+                    });
                     if (!r.ok) setMessage(r.message);
                     else {
                       setQr("");
@@ -175,6 +183,12 @@ export function Authenticator({
                   maxLength={6}
                   required
                 />
+                {canRemember && (
+                  <label>
+                    <input type="checkbox" name="rememberDevice" /> Remember
+                    this device for 30 days (staff and technician access)
+                  </label>
+                )}
                 <button className="btn primary" disabled={pending}>
                   {pending ? "Verifying…" : "Verify authenticator"}
                 </button>

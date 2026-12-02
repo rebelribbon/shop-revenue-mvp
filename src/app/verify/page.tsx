@@ -1,6 +1,6 @@
 import { HydratedMain } from "@/components/hydrated-main";
 import { redirect } from "next/navigation";
-import { getIdentity } from "@/server/auth/session";
+import { getIdentity, getSessionState } from "@/server/auth/session";
 import { supabaseServer } from "@/server/auth/supabase";
 import { safeNext } from "@/lib/safe-next";
 import { SecurityChoice } from "@/components/security-choice";
@@ -18,6 +18,10 @@ export default async function VerifyPage({
   const settings = params.settings === "1";
   const internal = next.startsWith("/admin") || !!params.internal;
   const context = await securityContext();
+  const state = await getSessionState();
+  const canRemember =
+    state.kind === "shop" &&
+    ["staff", "technician"].includes(state.session.role);
   const preference = await securityPreference(identity.authSubject);
   const supabase = await supabaseServer(),
     [{ data: factors, error }, { data: assurance }] = await Promise.all([
@@ -34,6 +38,7 @@ export default async function VerifyPage({
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
       <SecurityChoice
+        canRemember={canRemember}
         factors={factors.totp.map((f) => ({
           id: f.id,
           name: f.friendly_name ?? "Authenticator",

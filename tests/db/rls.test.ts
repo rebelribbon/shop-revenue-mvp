@@ -1,3 +1,5 @@
+import { createJob } from "@/domain/jobs";
+import { setBooking, requestBooking } from "@/domain/booking";
 import { createCustomer } from "@/domain/customers";
 import { enableShopAuthorization } from "@/domain/shop-authorization";
 import { addExpense } from "@/domain/owner-money";
@@ -137,6 +139,52 @@ async function invoiceFixture(t: SeededTenant) {
   );
 }
 const builders: Record<string, Builder> = {
+  "app.job": async (t) => {
+    const vehicleId = await builders["app.vehicle"](t);
+    return withTenant(t.businessId, t.owner.actor, async (tx) => {
+      const [v] = await tx
+        .select()
+        .from(vehicle)
+        .where(eq(vehicle.id, vehicleId));
+      return (
+        await createJob(tx, {
+          customerId: v.customerId,
+          vehicleId,
+          title: "RLS job",
+          parts: [],
+          labor: [],
+        })
+      ).id;
+    });
+  },
+  "app.booking_slot": async (t) =>
+    withTenant(t.businessId, t.owner.actor, async (tx) => {
+      const id = randomUUID();
+      await tx.execute(
+        sql`insert into app.booking_slot(id,business_id,starts_at,ends_at) values(${id},${t.businessId},now()+interval '5 days',now()+interval '5 days 1 hour')`,
+      );
+      return id;
+    }),
+  "app.booking_reservation": async (t) => {
+    const slotId = await builders["app.booking_slot"](t);
+    const { slug } = await withTenant(t.businessId, t.owner.actor, (tx) =>
+      setBooking(tx, meta(), true),
+    );
+    return (
+      await requestBooking(
+        slug!,
+        {
+          firstName: "RLS booking",
+          lastName: "",
+          phone: "+12105550145",
+          slotId,
+          clientRequestId: randomUUID(),
+        },
+        null,
+      )
+    ).id;
+  },
+
   "app.shop_authorization_terms": async (t) =>
     withTenant(
       t.businessId,

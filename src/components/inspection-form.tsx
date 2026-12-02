@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useMediaTransfers } from "./media-transfers";
+import { findingSuggestions } from "@/lib/shop-workflow";
 import { useRef, useState } from "react";
 import type {
   InspectionItem,
@@ -51,6 +53,7 @@ export function InspectionForm({
   mediaRequirements?: { photos: boolean; videos: boolean };
 }) {
   const router = useRouter();
+  const transfers = useMediaTransfers();
   const headingRef = useRef<HTMLElement>(null);
   const ready = useActionHydration();
   const [items, setItems] = useState(initial);
@@ -82,7 +85,7 @@ export function InspectionForm({
     (item) => sectionName(item) === activeSection,
   );
   const checked = items.filter((item) => item.status !== "unchecked").length;
-  const allComplete = items.length > 0 && items.every(pointComplete);
+  const allComplete = items.every(pointComplete);
   const pickupComplete = assessment.vehiclePickedUp && !!assessment.bay.trim();
   const canSubmit =
     pickupComplete && !!assessment.diagnosis.trim() && allComplete;
@@ -102,6 +105,12 @@ export function InspectionForm({
 
   async function persist(submit: boolean) {
     if (!canEdit || !ready || pending) return false;
+    if (submit && transfers.pending) {
+      setMessage(
+        "Wait for photo and video uploads to finish before submitting.",
+      );
+      return false;
+    }
     if (submit && !canSubmit) {
       setMessage(
         "Complete every checklist item and add your diagnosis before submission.",
@@ -177,14 +186,24 @@ export function InspectionForm({
       >
         <div className="inspection-result-summary">
           <div>
-            <p className="muted">INSPECTION COMPLETE · {items.length} ITEMS</p>
-            <h3>{flagged.length} findings need attention</h3>
+            <p className="muted">
+              {items.length === 0
+                ? "DIAGNOSIS ONLY — CHECKLIST SKIPPED"
+                : `INSPECTION COMPLETE · ${items.length} ITEMS`}
+            </p>
+            <h3>
+              {items.length
+                ? `${flagged.length} findings need attention`
+                : "Diagnosis recorded; no checklist results"}
+            </h3>
           </div>
-          <div className="inspection-result-counts">
-            <span className="is-pass">{passed} pass</span>
-            <span className="is-caution">{caution} caution</span>
-            <span className="is-fail">{failed} fail</span>
-          </div>
+          {items.length > 0 && (
+            <div className="inspection-result-counts">
+              <span className="is-pass">{passed} pass</span>
+              <span className="is-caution">{caution} caution</span>
+              <span className="is-fail">{failed} fail</span>
+            </div>
+          )}
         </div>
         {assessment.diagnosis.trim() && (
           <div className="inspection-result-diagnosis">
@@ -377,6 +396,28 @@ export function InspectionForm({
                 </div>
                 {needsFindings(item) && (
                   <div className="inspection-point-findings">
+                    <label htmlFor={`insp-suggestion-${item.key}`}>
+                      Finding shortcut (optional)
+                    </label>
+                    <select
+                      id={`insp-suggestion-${item.key}`}
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value)
+                          update(item.key, {
+                            note: item.note
+                              ? item.note + "\n" + e.target.value
+                              : e.target.value,
+                          });
+                      }}
+                    >
+                      <option value="">Choose wording to edit</option>
+                      {findingSuggestions(item.label).map((text) => (
+                        <option value={text} key={text}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
                     <label htmlFor={`insp-note-${item.key}`}>
                       What did you find? *
                     </label>

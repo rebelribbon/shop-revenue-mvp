@@ -1,3 +1,4 @@
+import { setJobHoldAction } from "@/server/actions/shop-workflow";
 import { NextResponse } from "next/server";
 import { getSessionState } from "@/server/auth/session";
 import {
@@ -133,6 +134,14 @@ export async function POST(request: Request) {
   try {
     let result;
     switch (raw.operation) {
+      case "job.hold":
+        result = await setJobHoldAction({
+          clientRequestId,
+          jobId: id(payload.jobId),
+          reason: payload.reason ?? null,
+          note: value(payload.note),
+        });
+        break;
       case "clock.start":
         result = await startClockAction({
           clientRequestId,

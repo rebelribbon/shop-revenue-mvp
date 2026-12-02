@@ -1,16 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { requestBookingAction } from "@/server/actions/booking";
 import { useActionHydration } from "./action-hydration";
 
 export function BookingForm({
   slug,
   automotive,
+  slots = [],
 }: {
   slug: string;
   automotive: boolean;
+  slots?: { id: string; label: string }[];
 }) {
   const ready = useActionHydration();
+  const request = useRef(crypto.randomUUID());
+  const [selected, setSelected] = useState("");
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -18,7 +22,11 @@ export function BookingForm({
     return (
       <section className="card" role="status">
         <h2>Thanks — we got it</h2>
-        <p>We’ll call you shortly to set a time.</p>
+        <p>
+          {selected
+            ? "Your requested time is held for the shop to review. The shop will contact you to confirm. Your visit is not confirmed yet."
+            : "We’ll call you shortly to set a time."}
+        </p>
       </section>
     );
   return (
@@ -32,7 +40,11 @@ export function BookingForm({
         setMessage("");
         const f = Object.fromEntries(new FormData(e.currentTarget));
         try {
-          const r = await requestBookingAction({ ...f, slug });
+          const r = await requestBookingAction({
+            ...f,
+            slug,
+            clientRequestId: request.current,
+          });
           if (r.ok) setSent(true);
           else setMessage(r.error.message);
         } catch {
@@ -80,6 +92,29 @@ export function BookingForm({
       <input id="bk-what" name="what" maxLength={200} />
       <label htmlFor="bk-service">What do you need?</label>
       <textarea id="bk-service" name="service" rows={3} maxLength={500} />
+      {slots.length > 0 && (
+        <>
+          <label htmlFor="bk-slot">
+            Choose an available time (shop confirmation required)
+          </label>
+          <select
+            id="bk-slot"
+            name="slotId"
+            value={selected}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              request.current = crypto.randomUUID();
+            }}
+          >
+            <option value="">Ask the shop to arrange a time</option>
+            {slots.map((s) => (
+              <option value={s.id} key={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <label htmlFor="bk-when">When works best? (optional)</label>
       <input
         id="bk-when"

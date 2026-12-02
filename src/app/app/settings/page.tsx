@@ -1,141 +1,138 @@
-import { HydratedMain } from "@/components/hydrated-main";
 import Link from "next/link";
+import { HydratedMain } from "@/components/hydrated-main";
 import { requireFrontOfficeView } from "@/server/views/shop";
 import { withTenant } from "@/db/tenant";
 import { canManageTeam } from "@/domain/membership";
+import { ForgetDevices } from "@/components/forget-devices";
 
-export default async function SettingsPage() {
+const categories = [
+  {
+    key: "business",
+    title: "Business",
+    detail: "Contact details, pricing, customer records and scheduling.",
+  },
+  {
+    key: "team",
+    title: "Team & access",
+    detail: "Invite employees and manage their roles and assignments.",
+  },
+  {
+    key: "payments",
+    title: "Billing & payments",
+    detail: "Your subscription and your customer payment connection.",
+  },
+  {
+    key: "documents",
+    title: "Estimates & documents",
+    detail: "Customer approval wording, inspections and saved work.",
+  },
+  {
+    key: "account",
+    title: "Account & security",
+    detail: "Verification, remembered devices and signing out.",
+  },
+];
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string }>;
+}) {
   const s = await requireFrontOfficeView("/app/settings");
-  const canManage = await withTenant(s.businessId, s.actor, canManageTeam);
+  const management =
+    s.role === "owner" ||
+    (await withTenant(s.businessId, s.actor, canManageTeam));
+  const owner = s.role === "owner" || s.role === "support";
+  const { section } = await searchParams;
+  const current = categories.find((c) => c.key === section);
+  const groups: Record<string, [string, string][]> = {
+    business: owner
+      ? [
+          ["/app/settings/business", "Business profile & rates"],
+          ["/app/settings/workflow", "Parts pricing & customer details"],
+          ["/app/settings/import", "Import customers & vehicles"],
+          ["/app/settings/export", "Export shop records"],
+          ["/app/settings/booking", "Booking times & requests"],
+          ["/app/settings/follow-ups", "Follow-ups, reviews & weekly summary"],
+          ["/start", "Business setup checklist"],
+        ]
+      : [],
+    team:
+      management || s.role === "support"
+        ? [
+            ["/app/settings/team", "Employees & permissions"],
+            ["/app/settings/support-access", "Support access"],
+          ]
+        : [],
+    payments: owner
+      ? [
+          ["/app/settings/billing", "Shop Revenue subscription"],
+          ["/app/settings/payments", "Connect or manage Stripe"],
+          ["/app/settings/invoices", "Invoices & deposits"],
+        ]
+      : [],
+    documents: owner
+      ? [
+          ["/app/settings/approval", "Customer approval wording"],
+          ["/app/settings/inspection", "Inspection scope & media requirements"],
+          ["/app/settings/common-jobs", "Common jobs & saved prices"],
+          ["/app/settings/documents", "Additional documents to sign"],
+          ["/app/settings/invoices", "Invoice layout & deposits"],
+        ]
+      : [],
+    account: [
+      [
+        "/verify?settings=1&next=/app/settings?section=account",
+        "Email codes or authenticator",
+      ],
+    ],
+  };
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
-      <h1>Settings</h1>
-      <Link
-        href="/app/settings/business"
-        className="btn primary"
-        data-page-primary
-      >
-        Business setup
-      </Link>
-      <form action="/auth/sign-out" method="post">
-        <button className="btn secondary">Sign out</button>
-      </form>
+      {current && (
+        <p>
+          <Link href="/app/settings">All settings</Link>
+        </p>
+      )}
+      <h1>{current?.title ?? "Settings"}</h1>
+      <p>
+        {current?.detail ?? "Choose a category to find the setting you need."}
+      </p>
       <div className="settings-grid">
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/import">
-            <strong>Import customers & vehicles</strong>
-            <span className="muted">
-              Preview a CSV and match existing records before saving
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/inspection">
-            <strong>Inspection requirements</strong>
-            <span className="muted">
-              Optional photo and video requirements for technician findings
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/booking">
-            <strong>Online booking</strong>
-            <span className="muted">
-              A “Book a visit” link for your website and Google profile
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/follow-ups">
-            <strong>Follow-up rules</strong>
-            <span className="muted">
-              Who to call and how often: leads, estimates, unpaid invoices, work
-              updates and past customers
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/common-jobs">
-            <strong>Common jobs</strong>
-            <span className="muted">Saved items, prices and labor</span>
-          </Link>
-        )}
-        <Link
-          className="card settings-link"
-          href="/verify?settings=1&next=/app/settings"
-        >
-          <strong>Sign-in security</strong>
-          <span className="muted">Email codes or an authenticator app</span>
-        </Link>
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/start">
-            <strong>Business setup checklist</strong>
-            <span className="muted">Resume your saved setup</span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/documents">
-            <strong>Documents to sign</strong>
-            <span className="muted">
-              Agreements, waivers and change orders customers e-sign
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/invoices">
-            <strong>Invoice layout</strong>
-            <span className="muted">
-              Choose what customers see on every invoice
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/payments">
-            <strong>Online payments</strong>
-            <span className="muted">
-              Set up Stripe to receive customer invoice payments in your shop’s
-              account
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/billing">
-            <strong>Billing</strong>
-            <span className="muted">
-              Your Shop Revenue subscription, card and receipts
-            </span>
-          </Link>
-        )}
-        {s.role === "owner" && (
-          <Link className="card settings-link" href="/app/settings/export">
-            <strong>Export shop data</strong>
-            <span className="muted">
-              Download your customer and financial records
-            </span>
-          </Link>
-        )}
-        <Link className="card settings-link" href="/app/settings/business">
-          <strong>Business profile</strong>
-          <span className="muted">
-            Business type, name, address and timezone
-          </span>
-        </Link>
-        {canManage && (
-          <Link className="card settings-link" href="/app/settings/team">
-            <strong>Team & permissions</strong>
-            <span className="muted">Invite users, manage roles and access</span>
-          </Link>
-        )}
-        {s.role !== "staff" && s.role !== "technician" && (
-          <Link
-            className="card settings-link"
-            href="/app/settings/support-access"
-          >
-            <strong>Support access</strong>
-            <span className="muted">Review support access and permissions</span>
-          </Link>
-        )}
+        {current
+          ? (groups[current.key] ?? []).map(([href, title], i) => (
+              <Link
+                className="card settings-link"
+                href={href}
+                key={href}
+                data-page-primary={i === 0 || undefined}
+              >
+                <strong>{title}</strong>
+                <span>Open setting</span>
+              </Link>
+            ))
+          : categories
+              .filter((c) => (groups[c.key]?.length ?? 0) > 0)
+              .map((c, i) => (
+                <Link
+                  className="card settings-link"
+                  href={`/app/settings?section=${c.key}`}
+                  key={c.key}
+                  data-page-primary={i === 0 || undefined}
+                >
+                  <strong>{c.title}</strong>
+                  <span>{c.detail}</span>
+                  <span>Open category</span>
+                </Link>
+              ))}
       </div>
+      {current?.key === "account" && (
+        <>
+          <ForgetDevices />
+          <form action="/auth/sign-out" method="post">
+            <button className="btn secondary">Sign out</button>
+          </form>
+        </>
+      )}
     </HydratedMain>
   );
 }

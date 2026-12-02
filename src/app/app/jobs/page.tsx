@@ -1,3 +1,5 @@
+import { getShopWorkflow, jobHolds } from "@/domain/shop-workflow";
+import { JobHold } from "@/components/job-hold";
 import { LogContactButton } from "@/components/correspondence";
 import { RecordSection, WorkCard } from "@/components/record-section";
 import { CustomerContactActions } from "@/components/customer-contact-actions";
@@ -15,7 +17,14 @@ import { AdvisorProposalTracking } from "@/components/advisor-proposal-tracking"
 import { RoDocumentPrepare } from "@/components/ro-document-prepare";
 import type { CabinetItem } from "@/domain/documents";
 import { estimateTotals } from "@/lib/estimate-tax";
-import { legalPolicy } from "@/db/schema";
+import { resolveAuthorizationPolicy } from "@/domain/shop-authorization";
+import { RoCheckIn } from "@/components/ro-check-in";
+import { RoCheckinEditor } from "@/components/ro-checkin-editor";
+import { CombinedCheckIn } from "@/components/combined-check-in";
+import { TechnicianRepairs } from "@/components/technician-repairs";
+import { getTechnicianRepairs } from "@/domain/technician-repairs";
+import { JobClock } from "@/components/job-clock";
+import { getInspectionMediaRequirements } from "@/domain/inspection-media-settings";
 import { jobCabinet, listTemplates } from "@/domain/documents";
 import { getDocumentShare } from "@/domain/document-sharing";
 import { AppError } from "@/lib/errors";
@@ -48,7 +57,7 @@ import {
   workspaceLabels,
 } from "@/lib/business-types";
 import { localDateKey } from "@/lib/timezone";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { and, eq, desc, inArray, sql } from "drizzle-orm";
 import {
@@ -83,8 +92,6 @@ import { getJob, listJobs } from "@/domain/jobs";
 import { JobEditor } from "@/components/job-editor";
 import { RoEstimateBuilder } from "@/components/ro-estimate-builder";
 import { canManageTeam } from "@/domain/membership";
-import { RoCheckinEditor } from "@/components/ro-checkin-editor";
-import { RoCheckIn } from "@/components/ro-check-in";
 import { RoStageSummary } from "@/components/ro-stage-summary";
 import { requireShopSession } from "@/server/views/shop";
 
@@ -144,53 +151,6 @@ export default async function JobsPage({
   } = await searchParams;
   const boardView = view === "board" && !edit && !job && !creating;
   const s = await requireShopSession("/app/jobs");
-  // Existing Automotive bookmarks now lead into the approved unified workflow.
-  // Specialized routes retain their existing behavior and source attribution.
-  if (
-    process.env.AUTOMOTIVE_UNIFIED_DEFAULT !== "false" &&
-    s.actor.type === "user" &&
-    full !== "1" &&
-    !q &&
-    !stage &&
-    !show &&
-    !sort &&
-    !add &&
-    !share &&
-    view !== "board" &&
-    mode !== "customer" &&
-    !sourceRecoveryItemId &&
-    !sourceContactActivityId &&
-    !fromMedia &&
-    !serviceAssetId
-  ) {
-    const selectedId = job || edit;
-    const unified = await withTenant(s.businessId, s.actor, async (tx) => {
-      const profile = await getBusinessProfile(tx);
-      if (!isAutomotive(profile?.businessType ?? "automotive")) return false;
-      if (!selectedId) return true;
-      const savedJob = await getJob(tx, selectedId);
-      return jobInput.safeParse(savedJob?.data).data?.inspectionFirst === true;
-    });
-    if (unified) {
-      const target = new URLSearchParams();
-      if (selectedId) target.set("ro", selectedId);
-      else if (creating === "1" || customerId || vehicleId) {
-        target.set("new", "1");
-        if (customerId) target.set("customerId", customerId);
-        if (vehicleId) target.set("vehicleId", vehicleId);
-        if (sourceAppointmentId)
-          target.set("sourceAppointmentId", sourceAppointmentId);
-      } else target.set("view", "jobs");
-      if (requestedTab) {
-        target.set(
-          "tab",
-          requestedTab === "files" ? "documents" : requestedTab,
-        );
-      } else if (edit) target.set("tab", "estimate");
-      else if (mode === "technician") target.set("tab", "diagnosis");
-      redirect(`/automotive?${target.toString()}`);
-    }
-  }
   const canFollowUp = s.actor.type === "user" && s.role !== "technician";
   // Owners can wear both hats without creating a second login. Technician
   // mode is explicitly selected and restricted to ROs assigned to that owner.
@@ -212,6 +172,12 @@ export default async function JobsPage({
     const page = {
       selected: wanted && allowed ? await getJob(tx, wanted) : null,
       profile: await getBusinessProfile(tx),
+      workflowSettings: await getShopWorkflow(tx),
+      inspectionSettings: await getInspectionMediaRequirements(tx),
+      repairState: wanted
+        ? (await getTechnicianRepairs(tx, [wanted])).get(wanted)
+        : undefined,
+      holds: wanted ? await jobHolds(tx, [wanted]) : new Map(),
       commonJobs: await listCommonJobs(tx),
       options: await listAppointmentChoices(tx),
       jobs: await listJobs(tx, q ?? "", techOnly),
@@ -351,22 +317,10 @@ export default async function JobsPage({
               .limit(100)
           : [],
       authorizationPolicyReady: page.selected
-        ? (
-            await tx
-              .select({ id: legalPolicy.id })
-              .from(legalPolicy)
-              .where(
-                and(
-                  eq(
-                    legalPolicy.jurisdictionCode,
-                    (await getBusinessProfile(tx)).jurisdictionCode,
-                  ),
-                  eq(legalPolicy.kind, "estimate_authorization"),
-                  eq(legalPolicy.status, "approved"),
-                ),
-              )
-              .limit(1)
-          ).length > 0
+        ? !!(await resolveAuthorizationPolicy(
+            tx,
+            page.profile.jurisdictionCode,
+          ))
         : false,
       contact,
       estimateDraftPath,
@@ -603,6 +557,24 @@ export default async function JobsPage({
             >
               ← My assigned ROs
             </Link>
+            <JobClock
+              timeZone={data.profile.timezone}
+              jobId={selected.id}
+              running={
+                data.clock
+                  ? {
+                      jobId: data.clock.jobId,
+                      startedAt: data.clock.startedAt.toISOString(),
+                    }
+                  : null
+              }
+            />
+            <JobHold
+              asOf={new Date().toISOString()}
+              jobId={selected.id}
+              initial={data.holds.get(selected.id)}
+              readOnly={s.actor.type === "support"}
+            />
             <section className="card">
               <h2>{assignedInput?.title || "Repair order"}</h2>
               {(assignedInput?.concerns ||
@@ -649,6 +621,21 @@ export default async function JobsPage({
                 />
               )}
             </section>
+            {data.inspection?.complete && flow?.latest?.authorization && (
+              <TechnicianRepairs
+                key={flow.latest.estimate.id}
+                jobId={selected.id}
+                versionId={flow.latest.estimate.id}
+                customerId={assignedInput!.customerId}
+                vehicleId={assignedInput!.vehicleId}
+                lines={flow.approved.map((l) => ({
+                  id: l.id,
+                  description: l.description,
+                }))}
+                initial={data.repairState}
+                complete={flow.work === "completed"}
+              />
+            )}
             {data.inspection?.complete && (
               <Link
                 className="btn primary technician-complete-action"
@@ -702,10 +689,12 @@ export default async function JobsPage({
               ? "Edit RO"
               : "Edit job"
             : auto
-              ? "New RO"
+              ? process.env.AUTOMOTIVE_UNIFIED_DEFAULT === "false"
+                ? "New RO"
+                : "New job"
               : labels.newJob
           : isAutomotive(type)
-            ? "Repair orders"
+            ? "Jobs"
             : labels.jobs}
       </h1>
 
@@ -733,45 +722,49 @@ export default async function JobsPage({
               ← Back to {selected ? "job" : "jobs"}
             </Link>
           </p>
-          {auto && !selected && full !== "1" && !customerId ? (
-            <RoCheckIn
-              key={[customerId, vehicleId, sourceAppointmentId].join(":")}
-              customers={data.options.customers}
-              vehicles={data.options.vehicles}
-              techs={data.techs}
-              initial={{
-                customerId: initial?.customerId,
-                vehicleId: initial?.vehicleId,
-                sourceRecoveryItemId: initial?.sourceRecoveryItemId,
-                sourceContactActivityId: initial?.sourceContactActivityId,
-                sourceAppointmentId: initial?.sourceAppointmentId,
-              }}
-              attachMediaId={
-                data.fromMedia && data.fromMedia.customerId === customerId
-                  ? data.fromMedia.id
-                  : undefined
-              }
-            />
-          ) : auto && !selected && full !== "1" ? (
-            <RoCheckinEditor
-              key={[customerId, vehicleId, sourceAppointmentId].join(":")}
-              options={data.options}
-              advisors={data.advisors}
-              canManage={data.canManageTeam}
-              currentUserId={s.actor.id ?? ""}
-              initial={initial}
-              attachMediaId={
-                data.fromMedia && data.fromMedia.customerId === customerId
-                  ? data.fromMedia.id
-                  : undefined
-              }
-            />
+          {auto && !selected && full !== "1" ? (
+            process.env.AUTOMOTIVE_UNIFIED_DEFAULT === "false" ? (
+              customerId ? (
+                <RoCheckinEditor
+                  options={data.options}
+                  advisors={data.advisors}
+                  canManage={data.canManageTeam}
+                  currentUserId={s.actor.id ?? ""}
+                  initial={initial}
+                />
+              ) : (
+                <RoCheckIn
+                  customers={data.options.customers}
+                  vehicles={data.options.vehicles}
+                  techs={data.techs}
+                  initial={{
+                    customerId: initial?.customerId,
+                    vehicleId: initial?.vehicleId,
+                    sourceRecoveryItemId: initial?.sourceRecoveryItemId,
+                    sourceContactActivityId: initial?.sourceContactActivityId,
+                    sourceAppointmentId: initial?.sourceAppointmentId,
+                  }}
+                />
+              )
+            ) : (
+              <CombinedCheckIn
+                key={[customerId, vehicleId, sourceAppointmentId].join(":")}
+                options={data.options}
+                advisors={data.advisors}
+                techs={data.techs}
+                manager={data.canManageTeam || s.role === "owner"}
+                currentUserId={s.actor.id ?? ""}
+                initial={initial}
+                defaultMode={data.inspectionSettings.checklistMode ?? "full"}
+              />
+            )
           ) : auto &&
             selected &&
             data.inspection?.complete &&
             estimateInitial ? (
             <RoEstimateBuilder
               key={selected.version}
+              markup={data.workflowSettings.partsMarkup}
               initial={jobInput.parse(estimateInitial)}
               laborRateCents={data.profile?.laborSellRateCents}
               laborCostCents={data.profile?.laborCostRateCents}
@@ -1241,6 +1234,24 @@ export default async function JobsPage({
                     )}
                   </div>
                 </details>
+                <JobClock
+                  timeZone={data.profile.timezone}
+                  jobId={selected.id}
+                  running={
+                    data.clock
+                      ? {
+                          jobId: data.clock.jobId,
+                          startedAt: data.clock.startedAt.toISOString(),
+                        }
+                      : null
+                  }
+                />
+                <JobHold
+                  asOf={new Date().toISOString()}
+                  jobId={selected.id}
+                  initial={data.holds.get(selected.id)}
+                  readOnly={s.actor.type === "support"}
+                />
                 {inspectionFirst && (
                   <RoStageSummary
                     inspectionComplete={!!data.inspection?.complete}

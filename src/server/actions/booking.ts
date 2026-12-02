@@ -27,6 +27,8 @@ const bookingInput = z.object({
   what: z.string().max(200).optional(),
   service: z.string().max(500).optional(),
   when: z.string().max(100).optional(),
+  slotId: z.uuid().optional().or(z.literal("")),
+  clientRequestId: z.uuid().optional(),
 });
 
 // Public: no session. Throttled and limited to the shop's own booking link.

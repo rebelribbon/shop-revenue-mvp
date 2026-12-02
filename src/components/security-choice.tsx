@@ -17,6 +17,7 @@ export function SecurityChoice({
   passwordVerified,
   settings = false,
   internal = false,
+  canRemember = false,
 }: {
   factors: { id: string; name: string }[];
   next: string;
@@ -26,6 +27,7 @@ export function SecurityChoice({
   passwordVerified: boolean;
   settings?: boolean;
   internal?: boolean;
+  canRemember?: boolean;
 }) {
   const [choice, setChoice] = useState<"email" | "authenticator">(
     internal || !canEmail ? "authenticator" : (method ?? "email"),
@@ -135,6 +137,12 @@ export function SecurityChoice({
                     maxLength={6}
                     required
                   />
+                  {!internal && canRemember && (
+                    <label>
+                      <input type="checkbox" name="rememberDevice" /> Remember
+                      this device for 30 days (staff and technician access)
+                    </label>
+                  )}
                   <button className="btn primary" disabled={verifying}>
                     {verifying ? "Verifying…" : "Verify and continue"}
                   </button>
@@ -150,7 +158,12 @@ export function SecurityChoice({
           ))}
       </section>
       {choice === "authenticator" && (
-        <Authenticator factors={factors} next={next} verified={verified} />
+        <Authenticator
+          factors={factors}
+          next={next}
+          verified={verified}
+          canRemember={canRemember}
+        />
       )}
       {choice === "email" && (
         <form action="/auth/sign-out" method="post">

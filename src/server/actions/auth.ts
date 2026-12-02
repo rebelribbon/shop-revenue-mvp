@@ -20,6 +20,7 @@ import {
   hasPasswordResetGrant,
 } from "../auth/session";
 import { supabaseAdmin, supabaseServer } from "../auth/supabase";
+import { forgetMyDevices } from "../auth/remembered-device";
 import { clearSecondStep, grantPasswordStep } from "../auth/email-security";
 
 export type AuthFormState = { ok: boolean; message: string };
@@ -247,6 +248,7 @@ export async function updatePassword(
       message:
         "We could not update your password. Request a new reset link and try again.",
     };
+  await forgetMyDevices({ authSubject: identity!.authSubject });
   const { error: revokeError } = await supabase.auth.signOut({
     scope: "others",
   });

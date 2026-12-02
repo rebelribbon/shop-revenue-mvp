@@ -82,12 +82,11 @@ export function RoDocumentPrepare({
         <div className="notice" role="alert">
           <strong>Customer authorization setup required</strong>
           <p>
-            An approved agreement is missing for this jurisdiction. A platform
-            administrator must approve it before estimates can be sent for
-            signature. Your priced draft is saved; no email was sent.
+            Choose the wording customers will sign before sending your first
+            estimate. Your priced draft is saved.
           </p>
-          <a href="/admin/policies" className="ro-edit-pricing-link">
-            Open platform legal policies (admin access)
+          <a href="/app/settings/approval" className="ro-edit-pricing-link">
+            Set up customer approval wording
           </a>
         </div>
       )}

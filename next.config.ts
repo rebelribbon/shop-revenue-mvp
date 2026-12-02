@@ -6,12 +6,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
-    "/*": [
-      "./src/assets/authorization-font.ttf",
-      "./docs/approved-designs/automotive-unified.html",
-      "./src/app/automotive/live-bridge.js",
-      "./src/app/automotive/billing.css",
-    ],
+    "/*": ["./src/assets/authorization-font.ttf"],
   },
   serverExternalPackages: ["pg", "graphile-worker", "pino"],
 };

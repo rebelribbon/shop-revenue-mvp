@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { rememberVerifiedDevice } from "@/server/auth/remembered-device";
 import { getIdentity } from "@/server/auth/session";
 import { supabaseServer } from "@/server/auth/supabase";
 import { checkAuthThrottle } from "@/domain/auth-throttle";
@@ -78,7 +79,11 @@ export async function enrollAuthenticator() {
 }
 export async function verifyAuthenticator(input: unknown) {
   const parsed = z
-    .object({ factorId: z.uuid(), code: z.string().regex(/^\d{6}$/) })
+    .object({
+      factorId: z.uuid(),
+      code: z.string().regex(/^\d{6}$/),
+      rememberDevice: z.boolean().optional(),
+    })
     .safeParse(input);
   if (!parsed.success)
     return { ok: false as const, message: "Enter the six-digit code." };
@@ -106,7 +111,11 @@ export async function verifyAuthenticator(input: unknown) {
       message:
         "That code did not work. Use the current code from your authenticator.",
     };
-  await selectAuthenticator(identity.authSubject);
+  if (
+    (await securityPreference(identity.authSubject)).method !== "authenticator"
+  )
+    await selectAuthenticator(identity.authSubject);
   await grantFreshAuthenticatorStep();
+  if (parsed.data.rememberDevice) await rememberVerifiedDevice();
   return { ok: true as const, message: "Authenticator verified." };
 }

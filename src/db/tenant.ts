@@ -304,6 +304,19 @@ export async function pingDatabase(): Promise<void> {
     if (result.rows[0]?.ready !== true)
       throw new Error("Inspection settings write privilege is missing.");
   });
+  await healthProbe("app_job_read_model", "app", () =>
+    connectionFor("app").db.select().from(schema.jobRecord).limit(0),
+  );
+  await healthProbe("app_booking_slots", "app", () =>
+    connectionFor("app").db.execute(
+      sql`select id,starts_at from app.booking_slot limit 0`,
+    ),
+  );
+  await healthProbe("admin_remembered_devices", "admin", () =>
+    connectionFor("admin").db.execute(
+      sql`select auth_subject,token_hash from app.remembered_device limit 0`,
+    ),
+  );
   await healthProbe("app_business", "app", () =>
     connectionFor("app").db.select().from(schema.business).limit(0),
   );

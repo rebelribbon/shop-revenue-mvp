@@ -44,16 +44,6 @@ export default async function HomePage({
     redirect(`/app/opportunities?${query}`);
   }
   const s = await requireShopSession("/app");
-  // Automotive owners, advisors, and technicians use the approved Unified workspace.
-  // Keep Home Services on its existing industry-specific application.
-  const businessProfile = await withTenant(s.businessId, s.actor, (tx) =>
-    getBusinessProfile(tx),
-  );
-  if (
-    process.env.AUTOMOTIVE_UNIFIED_DEFAULT !== "false" &&
-    isAutomotive(businessProfile?.businessType ?? "automotive")
-  )
-    redirect("/automotive");
   if (s.role === "technician") redirect("/app/tasks");
   const [
     profile,
@@ -70,9 +60,7 @@ export default async function HomePage({
       getBusinessProfile(tx),
       todayAgenda(tx),
       listTasks(tx),
-      s.role === "owner"
-        ? getOwnerMoney(tx, undefined, new Date(), false)
-        : null,
+      s.role === "owner" ? getOwnerMoney(tx) : null,
       s.role === "owner" ? recurringRevenue(tx) : null,
       loadPipeline(tx),
       s.role === "owner" ? pinnedReports(tx) : [],
@@ -225,6 +213,48 @@ export default async function HomePage({
             {lowParts} part{lowParts === 1 ? "" : "s"} low on stock
           </Link>
         </p>
+      )}
+      {summary && (
+        <section className="card" aria-label="Owner money answers">
+          <h2>Shop money this month</h2>
+          <div className="money-summary-grid">
+            <div>
+              <h3>Money collected</h3>
+              <strong>{formatMoney(summary.collectedCents)}</strong>
+              <p>Payments received this month, including tax.</p>
+              <Link href="/app/money">Review collections</Link>
+            </div>
+            <div>
+              <h3>Customers still owe</h3>
+              <strong>{formatMoney(summary.owedCents)}</strong>
+              <p>Outstanding invoice balances.</p>
+              <Link href="/app/jobs?show=owed">See unpaid work</Link>
+            </div>
+            <div>
+              <h3>Estimated profit</h3>
+              <strong>
+                {summary.estimatedProfitCents === null
+                  ? "Not ready"
+                  : formatMoney(summary.estimatedProfitCents)}
+              </strong>
+              <p>Based on invoices issued this month and recorded costs.</p>
+              {summary.unknownCostJobs > 0 && (
+                <p>Some job costs are missing.</p>
+              )}
+              {summary.estimatedLaborJobs > 0 && (
+                <p>Some labor costs use estimated hours.</p>
+              )}
+              {summary.collectionMonths.some((m) => m !== summary.month) && (
+                <p>Some collections belong to earlier invoice months.</p>
+              )}
+              <Link href="/app/money">Review money & expenses</Link>
+            </div>
+          </div>
+          <p>
+            <Link href="/app/opportunities">Money Finder</Link> ·{" "}
+            <Link href="/app/revenue">Money we won back</Link>
+          </p>
+        </section>
       )}
       {summary && (
         <p className="money-line">

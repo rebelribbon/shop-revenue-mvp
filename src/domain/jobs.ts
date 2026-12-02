@@ -7,6 +7,7 @@ import {
   customer,
   estimateVersion,
   jobAssignment,
+  jobRecord,
   membership,
   recommendation,
   vehicle,
@@ -310,22 +311,14 @@ export async function getJob(tx: TenantTx, id: string) {
   }
   const [job] = await tx
     .select({
-      version: activity.id,
-      id: activity.subjectId,
-      title: activity.summary,
-      data: activity.data,
-      createdAt: activity.occurredAt,
+      version: jobRecord.versionId,
+      id: jobRecord.id,
+      title: jobRecord.title,
+      data: jobRecord.data,
+      createdAt: jobRecord.costedAt,
     })
-    .from(activity)
-    .where(
-      and(
-        eq(activity.businessId, tx.businessId),
-        eq(activity.kind, "job.costed"),
-        eq(activity.subjectType, "job"),
-        eq(activity.subjectId, id),
-      ),
-    )
-    .orderBy(desc(activity.occurredAt), desc(activity.id))
+    .from(jobRecord)
+    .where(and(eq(jobRecord.businessId, tx.businessId), eq(jobRecord.id, id)))
     .limit(1);
   const result = job
     ? { ...job, documentOnly: false }
@@ -359,22 +352,15 @@ export async function listJobs(
   if (role === "technician") assigneeUserId = tx.actor.id!;
   const staffScoped = role === "staff" && !(await canManageTeam(tx));
   const latest = tx
-    .selectDistinctOn([activity.subjectId], {
-      version: activity.id,
-      id: activity.subjectId,
-      title: activity.summary,
-      data: activity.data,
-      createdAt: activity.occurredAt,
+    .select({
+      version: jobRecord.versionId,
+      id: jobRecord.id,
+      title: jobRecord.title,
+      data: jobRecord.data,
+      createdAt: jobRecord.costedAt,
     })
-    .from(activity)
-    .where(
-      and(
-        eq(activity.businessId, tx.businessId),
-        eq(activity.kind, "job.costed"),
-        eq(activity.subjectType, "job"),
-      ),
-    )
-    .orderBy(activity.subjectId, desc(activity.occurredAt), desc(activity.id))
+    .from(jobRecord)
+    .where(eq(jobRecord.businessId, tx.businessId))
     .as("latest_jobs");
   const pattern = `%${query
     .trim()
