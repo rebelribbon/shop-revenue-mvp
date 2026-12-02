@@ -147,10 +147,14 @@ export function DocumentShare({
         </button>
       ) : (
         <section aria-label={`Send ${kind}`}>
-          <h4>Send {kind} for customer review</h4>
+          <h4>
+            {kind === "invoice"
+              ? "Send the invoice to the customer"
+              : `Send ${kind} for customer review`}
+          </h4>
           <p>
             <strong>Recipient:</strong> {data.name}. Confirm the email or phone
-            below before sending. The estimate is already saved in the job file
+            below before sending. The {kind} is already saved in the job file
             cabinet.
           </p>
           {!data.emailStoppedOn && (

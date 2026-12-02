@@ -586,6 +586,7 @@ export type CabinetItem = {
     taxCents?: number;
     lines?: {
       id: string;
+      kind?: "part" | "labor";
       description: string;
       quantity: number;
       unitPriceCents: number;
@@ -658,6 +659,7 @@ export async function jobCabinet(
         taxCents: v.snapshot.taxCents,
         lines: v.snapshot.lines.map((line) => ({
           id: line.id,
+          kind: line.kind,
           description: line.description,
           quantity: line.quantity,
           unitPriceCents: line.unitPriceCents,

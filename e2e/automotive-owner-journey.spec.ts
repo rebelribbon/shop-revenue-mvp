@@ -90,15 +90,16 @@ test("owner uses native controls from appointment through explicit customer deci
     await page
       .getByRole("button", { name: "+ Add another repair", exact: true })
       .click();
-    await page
+    // Every repair stays on one page; work in the one just added.
+    const repair = page.locator(".ro-estimate-repair").last();
+    await repair
       .getByLabel("Repair description", { exact: true })
       .fill(description);
-    await page.getByLabel("Hours", { exact: true }).fill("1");
-    await page
+    await repair.getByLabel("Hours", { exact: true }).fill("1");
+    await repair
       .getByLabel("Customer rate / hr ($)", { exact: true })
       .fill(index ? "40" : "120");
-    await page.getByText(/^Internal labor cost:/).click();
-    await page.getByLabel("Shop cost / hr ($)", { exact: true }).fill("20");
+    await repair.getByLabel("Your cost / hr ($)", { exact: true }).fill("20");
   }
   await page
     .getByRole("button", { name: "Save & review proposal", exact: true })
@@ -187,32 +188,27 @@ test("owner uses native controls from appointment through explicit customer deci
   });
   await expect(repairs).toContainText("Replace front brake rotors");
   await expect(repairs).not.toContainText("Replace cabin air filter");
-  for (const form of await repairs
-    .locator("form")
-    .filter({
-      has: page.getByRole("button", {
-        name: "Save repair progress",
-        exact: true,
-      }),
-    })
-    .all()) {
-    await form.getByLabel("Started", { exact: true }).check();
-    await form
-      .getByLabel("Work performed", { exact: true })
-      .fill("Completed approved repair and verified installation.");
-    await form.getByLabel("Repair complete", { exact: true }).check();
-    await form
-      .getByRole("button", { name: "Save repair progress", exact: true })
-      .click();
-    await expect(repairs.getByRole("status")).toContainText(/saved/i);
-  }
+  // One button per approved repair, not per part or labor line.
+  await expect(
+    repairs.getByRole("button", {
+      name: "Mark this repair done",
+      exact: true,
+    }),
+  ).toHaveCount(1);
+  await repairs
+    .getByRole("button", { name: "Mark this repair done", exact: true })
+    .click();
+  await expect(repairs.getByRole("status")).toContainText(/marked done/i);
   await page.reload();
   await expect(
-    repairs.getByLabel("Repair complete", { exact: true }).first(),
-  ).toBeChecked();
-  await repairs.getByLabel("Quality check complete", { exact: true }).check();
+    repairs.getByRole("button", {
+      name: "Undo — not done yet",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await repairs.getByLabel(/^Final check done/).check();
   await repairs
-    .getByLabel("Final checks and post-repair notes", { exact: true })
+    .getByLabel("Final notes (optional)", { exact: true })
     .fill("Road test passed. Brake vibration resolved.");
   await repairs
     .getByRole("button", {

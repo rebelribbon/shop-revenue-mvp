@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { lineName, repairGroups } from "@/lib/repair-groups";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import type { CabinetItem } from "@/domain/documents";
 import { prepareDocumentShare } from "@/server/actions/document-sharing";
 import {
@@ -373,12 +374,32 @@ export function FileCabinet({
                             </tr>
                           </thead>
                           <tbody>
-                            {(active.preview.lines ?? []).map((line) => (
-                              <tr key={line.id}>
-                                <td>{line.description}</td>
-                                <td>{line.quantity}</td>
-                                <td>{money(line.totalCents)}</td>
-                              </tr>
+                            {repairGroups(
+                              (active.preview.lines ?? []).map((line) => ({
+                                ...line,
+                                kind: line.kind ?? ("labor" as const),
+                              })),
+                            ).map((group) => (
+                              <Fragment key={group.id}>
+                                <tr className="docs-paper-repair">
+                                  <th scope="rowgroup" colSpan={2}>
+                                    {group.label}
+                                  </th>
+                                  <td>
+                                    <strong>{money(group.totalCents)}</strong>
+                                  </td>
+                                </tr>
+                                {group.lines.map((line) => (
+                                  <tr key={line.id}>
+                                    <td>{lineName(line, group)}</td>
+                                    <td>
+                                      {line.quantity}
+                                      {line.kind === "labor" ? " hrs" : ""}
+                                    </td>
+                                    <td>{money(line.totalCents)}</td>
+                                  </tr>
+                                ))}
+                              </Fragment>
                             ))}
                           </tbody>
                         </table>

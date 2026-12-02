@@ -43,6 +43,12 @@ export async function createNativeRo(
 export async function openMyInspection(page: Page, id: string) {
   await page.goto(`/app/jobs?job=${id}&mode=technician`);
   const possession = page.getByLabel("I have the vehicle", { exact: true });
+  // isVisible() does not wait: let the pickup step or the checklist render.
+  await expect(
+    possession
+      .or(page.locator(".inspection-point").first())
+      .or(page.getByLabel("Technician diagnosis", { exact: true })),
+  ).toBeVisible();
   if (await possession.isVisible()) {
     await possession.check();
     await page.getByLabel("Rack / bay", { exact: true }).fill("Bay 1");

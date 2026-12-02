@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { diagnosisText } from "@/lib/diagnosis-text";
 import { useMediaTransfers } from "./media-transfers";
-import { findingSuggestions } from "@/lib/shop-workflow";
+import { FINDING_BLANK, findingSuggestions } from "@/lib/shop-workflow";
 import { useRef, useState } from "react";
 import type {
   InspectionItem,
@@ -26,7 +26,8 @@ const needsFindings = (item: InspectionItem) =>
   item.status === "watch" || item.status === "fix";
 const pointComplete = (item: InspectionItem) =>
   item.status !== "unchecked" &&
-  (!needsFindings(item) || !!item.note.trim()) &&
+  (!needsFindings(item) ||
+    (!!item.note.trim() && !item.note.includes(FINDING_BLANK))) &&
   (item.status !== "fix" || !!item.recommendedWork?.trim());
 const sectionName = (item: InspectionItem) => item.section || "Inspection";
 
@@ -161,7 +162,7 @@ export function InspectionForm({
     }
     if (activeSection && !sectionReady) {
       setMessage(
-        "Complete each item in this section. Caution and Fail need findings; Fail also needs a repair recommendation.",
+        "Complete each item in this section. Caution and Fail need findings (fill in any __ blanks); Fail also needs a repair recommendation.",
       );
       return;
     }
@@ -404,21 +405,35 @@ export function InspectionForm({
                 {needsFindings(item) && (
                   <div className="inspection-point-findings">
                     <label htmlFor={`insp-suggestion-${item.key}`}>
-                      Finding shortcut (optional)
+                      Quick wording (optional)
                     </label>
                     <select
                       id={`insp-suggestion-${item.key}`}
                       value=""
                       onChange={(e) => {
-                        if (e.target.value)
-                          update(item.key, {
-                            note: item.note
-                              ? item.note + "\n" + e.target.value
-                              : e.target.value,
+                        if (!e.target.value) return;
+                        const note = item.note
+                          ? item.note + "\n" + e.target.value
+                          : e.target.value;
+                        update(item.key, { note });
+                        // Put the cursor on the first blank to fill in.
+                        const blank = note.indexOf(FINDING_BLANK);
+                        if (blank >= 0)
+                          requestAnimationFrame(() => {
+                            const box = document.getElementById(
+                              `insp-note-${item.key}`,
+                            ) as HTMLTextAreaElement | null;
+                            box?.focus();
+                            box?.setSelectionRange(
+                              blank,
+                              blank + FINDING_BLANK.length,
+                            );
                           });
                       }}
                     >
-                      <option value="">Choose wording to edit</option>
+                      <option value="">
+                        Choose wording (customer sees it)
+                      </option>
                       {findingSuggestions(item.label).map((text) => (
                         <option value={text} key={text}>
                           {text}

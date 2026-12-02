@@ -2,8 +2,9 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RepairState } from "@/domain/technician-repairs";
+import { lineName, repairGroups } from "@/lib/repair-groups";
 import {
-  saveAutomotiveRepairLineAction,
+  saveAutomotiveRepairGroupAction,
   saveAutomotiveRepairQaAction,
   finishAutomotiveRepairAction,
 } from "@/server/actions/automotive-repairs";
@@ -24,7 +25,13 @@ export function TechnicianRepairs({
   versionId: string;
   customerId: string;
   vehicleId?: string;
-  lines: { id: string; description: string }[];
+  lines: {
+    id: string;
+    description: string;
+    kind: "part" | "labor";
+    quantity: number;
+    totalCents: number;
+  }[];
   initial?: RepairState;
   complete: boolean;
 }) {
@@ -32,6 +39,51 @@ export function TechnicianRepairs({
     router = useRouter();
   const transfers = useMediaTransfers();
   const [repairs, setRepairs] = useState(initial?.lines ?? {});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const groups = repairGroups(lines);
+  const firstOpen = groups.find(
+    (group) => !group.lines.every((line) => repairs[line.id]?.done),
+  )?.id;
+  const allDone =
+    lines.length > 0 && lines.every((line) => repairs[line.id]?.done);
+  async function saveGroup(lineIds: string[], done: boolean, notes: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await saveAutomotiveRepairGroupAction({
+        jobId,
+        versionId,
+        lineIds,
+        done,
+        notes,
+        clientRequestId: crypto.randomUUID(),
+      });
+      if (!result.ok) {
+        setMessage(result.error.message);
+        return;
+      }
+      setRepairs((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          lineIds.map((id) => [
+            id,
+            {
+              started: true,
+              done,
+              notes: notes.trim() || (done ? "Completed as approved." : ""),
+            },
+          ]),
+        ),
+      }));
+      setMessage(result.data.message);
+      router.refresh();
+    } catch {
+      setMessage("That repair was not saved. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [qa, setQa] = useState(initial?.qualityCheck ?? false),
     [notes, setNotes] = useState(initial?.postRepairNotes ?? "");
   const [busy, setBusy] = useState(false),
@@ -47,97 +99,71 @@ export function TechnicianRepairs({
       <p>
         Only work approved on the customer’s current signed estimate is shown.
       </p>
-      {lines.map((line) => {
-        const r = repairs[line.id] ?? {
-          started: false,
-          done: false,
-          notes: "",
-        };
+      {groups.map((group) => {
+        const done = group.lines.every((line) => repairs[line.id]?.done);
+        const notes =
+          drafts[group.id] ??
+          group.lines.map((line) => repairs[line.id]?.notes).find(Boolean) ??
+          "";
         return (
-          <form
-            className="card"
-            key={line.id}
-            onChange={() => {
-              request.current = crypto.randomUUID();
-            }}
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (busy) return;
-              setBusy(true);
-              try {
-                const result = await saveAutomotiveRepairLineAction({
-                  jobId,
-                  versionId,
-                  lineId: line.id,
-                  ...r,
-                  clientRequestId: request.current,
-                });
-                setMessage(
-                  result.ok ? result.data.message : result.error.message,
-                );
-                if (result.ok) {
-                  request.current = crypto.randomUUID();
-                  router.refresh();
-                }
-              } catch {
-                setMessage("Repair notes were not saved. Try again.");
-              } finally {
-                setBusy(false);
-              }
-            }}
+          <section
+            className="card ro-repair-task"
+            key={group.id}
+            aria-label={group.label}
           >
+            <h3>
+              {done ? "✓ " : ""}
+              {group.label}
+            </h3>
+            <ul className="muted">
+              {group.lines.map((line) => (
+                <li key={line.id}>
+                  {lineName(line, group)}
+                  {line.kind === "part" && line.quantity !== 1
+                    ? ` × ${line.quantity}`
+                    : ""}
+                </li>
+              ))}
+            </ul>
             <fieldset
               className="hydration-fields"
               disabled={!ready || busy || complete}
             >
-              <h3>{line.description}</h3>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={r.started}
-                  onChange={(e) =>
-                    setRepairs((s) => ({
-                      ...s,
-                      [line.id]: {
-                        ...r,
-                        started: e.target.checked,
-                        done: e.target.checked && r.done,
-                      },
-                    }))
-                  }
-                />
-                Started
-              </label>
-              <label>
-                Work performed
-                <textarea
-                  aria-label="Work performed"
-                  maxLength={2000}
-                  value={r.notes}
-                  onChange={(e) =>
-                    setRepairs((s) => ({
-                      ...s,
-                      [line.id]: { ...r, notes: e.target.value },
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={r.done}
-                  onChange={(e) =>
-                    setRepairs((s) => ({
-                      ...s,
-                      [line.id]: { ...r, done: e.target.checked },
-                    }))
-                  }
-                />
-                Repair complete
-              </label>
-              <button className="btn secondary">Save repair progress</button>
+              {!done && (
+                <>
+                  <label htmlFor={`repair-notes-${group.id}`}>
+                    Notes (optional)
+                  </label>
+                  <textarea
+                    id={`repair-notes-${group.id}`}
+                    maxLength={2000}
+                    rows={2}
+                    value={notes}
+                    placeholder="Anything the advisor should know"
+                    onChange={(e) =>
+                      setDrafts((d) => ({ ...d, [group.id]: e.target.value }))
+                    }
+                  />
+                </>
+              )}
+              <button
+                type="button"
+                className={
+                  group.id === firstOpen ? "btn primary" : "btn secondary"
+                }
+                data-ux-utility={done ? "true" : undefined}
+                onClick={() =>
+                  void saveGroup(
+                    group.lines.map((line) => line.id),
+                    !done,
+                    notes,
+                  )
+                }
+              >
+                {done ? "Undo — not done yet" : "Mark this repair done"}
+              </button>
             </fieldset>
-          </form>
+          </section>
         );
       })}
       {!complete && (
@@ -158,7 +184,7 @@ export function TechnicianRepairs({
                 jobId,
                 versionId,
                 qualityCheck: qa,
-                postRepairNotes: notes,
+                postRepairNotes: notes.trim(),
                 clientRequestId: request.current,
               });
               if (!saved.ok) {
@@ -194,19 +220,23 @@ export function TechnicianRepairs({
                 required
                 onChange={(e) => setQa(e.target.checked)}
               />
-              Quality check complete
+              Final check done (road test, torque, fluids, no warning lights)
             </label>
-            <label>
-              Final checks and post-repair notes
-              <textarea
-                aria-label="Final checks and post-repair notes"
-                value={notes}
-                maxLength={2000}
-                required
-                onChange={(e) => setNotes(e.target.value)}
-              />
+            <label htmlFor={`repair-final-${jobId}`}>
+              Final notes (optional)
             </label>
-            <button className="btn primary">
+            <textarea
+              id={`repair-final-${jobId}`}
+              value={notes}
+              maxLength={2000}
+              rows={2}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            {!allDone && <p className="muted">Mark every repair done first.</p>}
+            <button
+              className={allDone ? "btn primary" : "btn secondary"}
+              disabled={!allDone}
+            >
               Finish repairs & notify advisor
             </button>
           </fieldset>

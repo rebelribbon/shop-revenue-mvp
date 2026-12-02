@@ -157,7 +157,11 @@ export async function emailCustomerDocument(raw: unknown) {
         const table =
           parsed.data.kind === "estimate" ? estimateVersion : invoice;
         const [row] = await tx
-          .select({ customerId: table.customerId, jobId: table.quoteId })
+          .select({
+            customerId: table.customerId,
+            jobId: table.quoteId,
+            tokenHash: table.tokenHash,
+          })
           .from(table)
           .where(
             and(
@@ -179,6 +183,20 @@ export async function emailCustomerDocument(raw: unknown) {
               providerMessageId: delivery.providerMessageId,
               documentIds: selectedDocuments.map((doc) => doc.id),
               channel: "email",
+            },
+          });
+        // An emailed link counts as sent on the RO, like "I sent it".
+        if (row)
+          await recordActivity(tx, {
+            kind: "job.shared",
+            recordedAtNow: true,
+            subjectType: "job",
+            subjectId: row.jobId,
+            summary: `${parsed.data.kind === "estimate" ? "Estimate" : "Invoice"} emailed to ${parsed.data.email}`,
+            data: {
+              documentId: parsed.data.id,
+              kind: parsed.data.kind,
+              linkHash: row.tokenHash,
             },
           });
       });

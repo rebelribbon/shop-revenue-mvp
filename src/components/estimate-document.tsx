@@ -1,6 +1,7 @@
 import type { EstimateSnapshot } from "@/db/schema/m3";
 import { estimateTotals } from "@/lib/estimate-tax";
 import { CustomerPhotos } from "./media-gallery";
+import { lineName, repairGroups } from "@/lib/repair-groups";
 const recommendationSourceText = (
   source: EstimateSnapshot["lines"][number]["recommendationSource"],
 ) =>
@@ -36,30 +37,47 @@ export function EstimateDocument({
       <p>
         {s.customerName} · {s.serviceLabel || s.vehicleLabel}
       </p>
-      <ul>
-        {s.lines.map((l) => (
-          <li key={l.id}>
-            {l.description} — {l.quantity}{" "}
-            {l.kind === "labor"
-              ? l.quantity === 1
-                ? "hour"
-                : "hours"
-              : l.quantity === 1
-                ? "unit"
-                : "units"}{" "}
-            × {formatMoney(l.unitPriceCents)} ={" "}
-            <strong>{formatMoney(l.totalCents)}</strong>
-            {recommendationSourceText(l.recommendationSource) && (
-              <> · {recommendationSourceText(l.recommendationSource)}</>
+      {repairGroups(s.lines).map((group) => (
+        <div className="estimate-repair-group" key={group.id}>
+          <p>
+            <strong>{group.label}</strong> —{" "}
+            <strong>{formatMoney(group.totalCents)}</strong>
+            {recommendationSourceText(
+              group.lines.find((l) => l.recommendationSource)
+                ?.recommendationSource,
+            ) && (
+              <>
+                {" "}
+                ·{" "}
+                {recommendationSourceText(
+                  group.lines.find((l) => l.recommendationSource)
+                    ?.recommendationSource,
+                )}
+              </>
             )}
-            {l.taxable === false
-              ? " · Not taxable"
-              : l.taxable === true
-                ? " · Taxable"
-                : ""}
-          </li>
-        ))}
-      </ul>
+          </p>
+          <ul>
+            {group.lines.map((l) => (
+              <li key={l.id}>
+                {lineName(l, group)}: {l.quantity}{" "}
+                {l.kind === "labor"
+                  ? l.quantity === 1
+                    ? "hr"
+                    : "hrs"
+                  : l.quantity === 1
+                    ? "unit"
+                    : "units"}{" "}
+                × {formatMoney(l.unitPriceCents)} = {formatMoney(l.totalCents)}
+                {l.taxable === false
+                  ? " · Not taxable"
+                  : l.taxable === true
+                    ? " · Taxable"
+                    : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       <p>
         Subtotal: {formatMoney(s.subtotalCents)} · Sales tax ({s.taxBps / 100}
         %): {formatMoney(s.taxCents)}

@@ -206,6 +206,31 @@ export default async function InvoicesPage({
                   ? "On receipt"
                   : "Not specified — see invoice terms"}
             </p>
+            {/* Taking payment is the reason this page is open: put it first. */}
+            {params.invoiceId === i.id &&
+              !i.voidedAt &&
+              i.balanceCents > 0 &&
+              !data.checkouts.some((c) => c.invoiceId === i.id) &&
+              !data.refunds.some(
+                (r) =>
+                  r.invoiceId === i.id &&
+                  ["creating", "pending"].includes(r.status),
+              ) && (
+                <InvoicePaymentForm id={i.id} balanceCents={i.balanceCents} />
+              )}
+            {params.invoiceId === i.id &&
+              !i.voidedAt &&
+              i.balanceCents === 0 && (
+                <p>
+                  <Link
+                    className="btn primary"
+                    data-page-primary
+                    href={`/app/jobs?job=${i.quoteId}`}
+                  >
+                    Paid — release the vehicle
+                  </Link>
+                </p>
+              )}
             <Link href={`/app/jobs?job=${i.quoteId}`}>
               Job timeline, authorization & work remaining
             </Link>
@@ -304,7 +329,7 @@ export default async function InvoicesPage({
                     {formatMoney(p.amountCents)} ·{" "}
                     {p.method.replaceAll("_", " ")} ·{" "}
                     {p.createdAt.toLocaleString("en-US", {
-                      timeZone: "America/Chicago",
+                      timeZone: data.profile?.timezone ?? "America/Chicago",
                     })}
                   </p>
                   {p.reference && <p>Reference: {p.reference}</p>}
@@ -390,16 +415,7 @@ export default async function InvoicesPage({
                       )}
                   </div>
                 ))}
-              {!i.voidedAt &&
-                i.balanceCents > 0 &&
-                !data.checkouts.some((c) => c.invoiceId === i.id) &&
-                !data.refunds.some(
-                  (r) =>
-                    r.invoiceId === i.id &&
-                    ["creating", "pending"].includes(r.status),
-                ) && (
-                  <InvoicePaymentForm id={i.id} balanceCents={i.balanceCents} />
-                )}{" "}
+
               {s.role === "owner" && !i.voidedAt && i.paidCents > 0 && (
                 <p className="notice">
                   To void this invoice, reverse the recorded payments below
