@@ -110,8 +110,14 @@ export function RoEstimateBuilder({
   partsTaxable = true,
   markup = [],
   commonJobs = [],
+  requote = false,
+  declined = [],
 }: {
   initial: JobInput;
+  // Opened to offer declined work at a new price.
+  requote?: boolean;
+  // Names of repairs the customer declined on the signed estimate.
+  declined?: string[];
   // Saved jobs the advisor can add as recommendations.
   commonJobs?: { id: string; name: string; parts: Part[]; labor: Labor[] }[];
   markup?: MarkupTier[];
@@ -334,6 +340,13 @@ export function RoEstimateBuilder({
         <strong>{dollars(total)}</strong>
       </header>
 
+      {requote && (
+        <p className="notice" role="note">
+          Lower the price on the declined repairs (marked below), then save and
+          send the revised estimate. The customer approves the whole estimate
+          again; their earlier decision stays on record.
+        </p>
+      )}
       {!markup.length && (
         <p className="muted">
           Tip: set your parts markup once in{" "}
@@ -350,7 +363,12 @@ export function RoEstimateBuilder({
           <div className="ro-estimate-repair-head">
             <h3>
               {repair.name || `New repair ${index + 1}`}
-              <small className="muted"> · {sourceLabel(repair.labor)}</small>
+              <small className="muted">
+                {" "}
+                · {sourceLabel(repair.labor)}
+                {declined.includes(repair.name.trim()) &&
+                  " · Declined last time"}
+              </small>
             </h3>
             <button
               type="button"

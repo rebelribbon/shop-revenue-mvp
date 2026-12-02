@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { currentMemberRole, canManageTeam } from "./membership";
 import { AppError } from "@/lib/errors";
 import { z } from "zod";
@@ -316,13 +316,19 @@ export async function getJob(tx: TenantTx, id: string) {
       title: jobRecord.title,
       data: jobRecord.data,
       createdAt: jobRecord.costedAt,
+      cancelledAt: jobRecord.cancelledAt,
+      cancelReason: jobRecord.cancelReason,
     })
     .from(jobRecord)
     .where(and(eq(jobRecord.businessId, tx.businessId), eq(jobRecord.id, id)))
     .limit(1);
   const result = job
     ? { ...job, documentOnly: false }
-    : ((await documentJobs(tx, id))[0] ?? null);
+    : ((await documentJobs(tx, id)).map((d) => ({
+        ...d,
+        cancelledAt: null as Date | null,
+        cancelReason: null as string | null,
+      }))[0] ?? null);
   if (
     result &&
     (await currentMemberRole(tx)) === "staff" &&
@@ -361,7 +367,13 @@ export async function listJobs(
       createdAt: jobRecord.costedAt,
     })
     .from(jobRecord)
-    .where(eq(jobRecord.businessId, tx.businessId))
+    // Cancelled ROs stay on record but leave every list.
+    .where(
+      and(
+        eq(jobRecord.businessId, tx.businessId),
+        isNull(jobRecord.cancelledAt),
+      ),
+    )
     .as("latest_jobs");
   const pattern = `%${query
     .trim()

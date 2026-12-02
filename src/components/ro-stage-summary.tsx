@@ -115,11 +115,14 @@ export function RoStageSummary({
   technicianHref?: string;
 }) {
   const waiting = !inspectionComplete && !hasEstimate;
+  // A signed estimate was changed (for example, a lower price on declined
+  // work): the revised estimate must be reviewed and sent before anything else.
+  const revising = hasEstimate && hasPricedDraft;
   const current: Step = waiting
     ? technicianAssigned
       ? "inspection"
       : "intake"
-    : !hasEstimate
+    : !hasEstimate || revising
       ? "proposal"
       : (descriptions[stage ?? "draft"]?.step ?? "approval");
   const active = stages.findIndex((s) => s.id === current);
@@ -150,20 +153,23 @@ export function RoStageSummary({
           : (descriptions[stage ?? "draft"]?.detail ??
             "Review the customer proposal and response below on this RO.");
   const repairStep = ["ready", "working"].includes(stage ?? "");
-  const shownTitle =
-    repairStep && hasEstimate
+  const shownTitle = revising
+    ? "Send the revised estimate"
+    : repairStep && hasEstimate
       ? stepWork
         ? "Do the approved repairs"
         : `Waiting on ${technicianName ?? "the technician"} to finish repairs`
       : title;
-  const shownDetail =
-    repairStep && hasEstimate
+  const shownDetail = revising
+    ? "The changes are saved. Review the revised estimate below and send it; the customer approves it again."
+    : repairStep && hasEstimate
       ? stepWork
         ? "Mark each repair done, confirm the final check, then finish. The invoice is next."
         : "You'll get a task when the work is finished and ready to invoice."
       : detail;
-  const nextHref =
-    waiting && !technicianAssigned
+  const nextHref = revising
+    ? (reviewHref ?? editHref)
+    : waiting && !technicianAssigned
       ? null
       : waiting
         ? null
@@ -182,23 +188,25 @@ export function RoStageSummary({
                     )
                   ? workflowHref
                   : null;
-  const nextLabel = waiting
-    ? "Open technician inspection"
-    : !hasEstimate
-      ? hasPricedDraft
-        ? "Review & finalize packet"
-        : "Price parts & labor"
-      : ["ready", "working"].includes(stage ?? "")
-        ? technicianHref
-          ? "Do the approved repairs"
-          : "Review approved work"
-        : stage === "bill"
-          ? "Prepare invoice"
-          : ["payment", "attention"].includes(stage ?? "")
-            ? paymentHref
-              ? "Take payment"
-              : "Review payment"
-            : "Review customer proposal";
+  const nextLabel = revising
+    ? "Review & send revised estimate"
+    : waiting
+      ? "Open technician inspection"
+      : !hasEstimate
+        ? hasPricedDraft
+          ? "Review & finalize packet"
+          : "Price parts & labor"
+        : ["ready", "working"].includes(stage ?? "")
+          ? technicianHref
+            ? "Do the approved repairs"
+            : "Review approved work"
+          : stage === "bill"
+            ? "Prepare invoice"
+            : ["payment", "attention"].includes(stage ?? "")
+              ? paymentHref
+                ? "Take payment"
+                : "Review payment"
+              : "Review customer proposal";
 
   return (
     <section
@@ -231,7 +239,7 @@ export function RoStageSummary({
       <div className="ro-stage-next">
         <h3>{shownTitle}</h3>
         <p className="ro-stage-description">{shownDetail}</p>
-        {stepWork && (waiting || (repairStep && hasEstimate))
+        {stepWork && !revising && (waiting || (repairStep && hasEstimate))
           ? null
           : stage === "bill" && invoiceAction
             ? invoiceAction
@@ -246,7 +254,7 @@ export function RoStageSummary({
           </span>
         )}
       </div>
-      {stepWork && (waiting || (repairStep && hasEstimate)) && (
+      {stepWork && !revising && (waiting || (repairStep && hasEstimate)) && (
         <div className="ro-stage-work" id="ro-stage-work">
           {stepWork}
         </div>

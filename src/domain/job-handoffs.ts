@@ -239,6 +239,7 @@ export async function listMyJobHandoffs(tx: TenantTx): Promise<JobHandoff[]> {
     )
     .where(
       and(
+        sql`not exists(select 1 from app.job j where j.business_id=${tx.businessId} and j.id=${latest.jobId} and j.cancelled_at is not null)`,
         management
           ? undefined
           : sql`${latest.data}->>'recipientUserId' = ${id}`,
@@ -480,4 +481,32 @@ export async function completeInvoiceHandoff(tx: TenantTx, jobId: string) {
     data: { ...data, stage: "completed" },
     recordedAtNow: true,
   });
+}
+
+/**
+ * Clears the open handoff task on an RO without doing the step, for example
+ * when the RO is cancelled or the shop dismisses a stale task.
+ */
+export async function dismissJobHandoff(
+  tx: TenantTx,
+  jobId: string,
+  why: string,
+) {
+  const data = await latestHandoff(tx, jobId);
+  if (!data || !STAGES.includes(data.stage)) return false;
+  await recordActivity(tx, {
+    kind: "job.handoff",
+    subjectType: "job",
+    subjectId: jobId,
+    summary: `Task dismissed: ${why}`.slice(0, 200),
+    data: { ...data, stage: "completed" },
+    recordedAtNow: true,
+  });
+  return true;
+}
+
+/** The open handoff on an RO, if any. */
+export async function latestJobHandoff(tx: TenantTx, jobId: string) {
+  const data = await latestHandoff(tx, jobId);
+  return data && STAGES.includes(data.stage) ? data : null;
 }

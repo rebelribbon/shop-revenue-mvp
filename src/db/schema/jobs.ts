@@ -20,6 +20,9 @@ export const jobRecord = app.table(
     versionId: uuid("version_id").notNull(),
     costedAt: timestamp("costed_at", { withTimezone: true }).notNull(),
     data: jsonb("data").notNull(),
+    // Set when the shop cancels the RO; history stays, lists skip it.
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
   },
   (t) => [
     unique().on(t.businessId, t.id),
