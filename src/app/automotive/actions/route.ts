@@ -7,6 +7,7 @@ import {
   createVehicleAction,
 } from "@/server/actions/customers";
 import { checkInAction } from "@/server/actions/check-in";
+import { startClockAction, stopClockAction } from "@/server/actions/job-profit";
 import { freezeEstimateAction } from "@/server/actions/estimates";
 import {
   issueInvoiceAction,
@@ -103,6 +104,8 @@ export async function POST(request: Request) {
   // actions enforce assigned-customer and assigned-RO access server-side.
   const technicianOperation =
     raw.operation === "inspection.save" ||
+    raw.operation === "clock.start" ||
+    raw.operation === "clock.stop" ||
     raw.operation === "work.progress" ||
     raw.operation === "repair.line" ||
     raw.operation === "repair.qa" ||
@@ -130,6 +133,15 @@ export async function POST(request: Request) {
   try {
     let result;
     switch (raw.operation) {
+      case "clock.start":
+        result = await startClockAction({
+          clientRequestId,
+          jobId: id(payload.jobId),
+        });
+        break;
+      case "clock.stop":
+        result = await stopClockAction({ clientRequestId });
+        break;
       case "authorization.enable":
         result = await enableShopAuthorizationAction({
           clientRequestId,

@@ -11,12 +11,14 @@ This tracks the full review against the existing production app. A recommendatio
 | Background multi-photo uploads and inline validation | Implemented; release checks pending |
 | Explicit customer Approve all with signature still required | Implemented; release checks pending |
 | Card-free trial | Waiting on owner's choice; existing card requirement retained |
-| Customer / vehicle CSV import | Remaining |
-| Technician time clock, canned findings, hold reasons | Remaining |
-| Owner financial answers and follow-up priorities | Remaining |
+| Customer / vehicle CSV import | Implemented with preview, matching, atomic save and owner permissions; release checks pending |
+| Technician time clock | Surfaced in Automotive; uses existing time ledger, assigned-job permissions and one active clock; release checks pending |
+| Canned findings and hold reasons | Remaining |
+| Owner financial answers and follow-up priorities | Implemented from invoice/payment/expense ledgers and due workflow tasks; release checks pending |
 | Native page migration and job read model | Remaining; preserve approved design and existing event history |
 | Trusted device sessions with owner step-up | Remaining; requires session/security implementation |
-| Parts markup, deposits, booking, reviews, branding | Remaining |
+| Deposits, booking requests, reviews and weekly summary | Existing functional pages surfaced in categorized Settings; no automatic sending enabled |
+| Parts markup, available booking slots and branding | Remaining |
 | QuickBooks | Requires an actual OAuth integration and owner connection; no placeholder connection claimed |
 | Paid texting | Previously removed from scope; remains excluded |
 | Repository / database hardening | Remaining verification; do not drop extensions without checking dependencies |

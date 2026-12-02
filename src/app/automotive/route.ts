@@ -14,6 +14,8 @@ import { loadJobWorkflows } from "@/domain/job-workflow";
 import { getInspection } from "@/domain/inspections";
 import { getInspectionMediaRequirements } from "@/domain/inspection-media-settings";
 import { getTechnicianRepairs } from "@/domain/technician-repairs";
+import { myClock } from "@/domain/job-profit";
+import { getOwnerMoney } from "@/domain/owner-money";
 import { activity } from "@/db/schema";
 import { listMedia } from "@/domain/job-media";
 import { isAutomotive } from "@/lib/business-types";
@@ -107,6 +109,11 @@ async function renderWorkspace(request: Request) {
       if (!isAutomotive(profile?.businessType ?? "automotive")) return null;
       const timezone = profile.timezone;
       const inspectionSettings = await getInspectionMediaRequirements(tx);
+      const clock = await myClock(tx);
+      const ownerMoney =
+        session.role === "owner" && !selectedRoId && !params.has("view")
+          ? await getOwnerMoney(tx)
+          : null;
       const today = localDateKey(new Date(), timezone);
       const localDay = (date: Date) => localDateKey(date, timezone);
       const localTime = (date: Date) => localTimeKey(date, timezone);
@@ -782,6 +789,26 @@ async function renderWorkspace(request: Request) {
         report,
         isLive: true,
         inspectionSettings,
+        clock: clock
+          ? {
+              id: clock.id,
+              jobId: clock.jobId,
+              startedAt: clock.startedAt.toISOString(),
+            }
+          : null,
+        ownerMoney: ownerMoney
+          ? {
+              month: ownerMoney.month,
+              collectedCents: ownerMoney.collectedCents,
+              owedCents: ownerMoney.owedCents,
+              estimatedProfitCents: ownerMoney.estimatedProfitCents,
+              unknownCostJobs: ownerMoney.unknownCostJobs,
+              estimatedLaborJobs: ownerMoney.estimatedLaborJobs,
+              unknownCounterSales: ownerMoney.unknownCounterSales,
+              collectionMonths: ownerMoney.collectionMonths,
+              collectionMissingCosts: ownerMoney.collectionMissingCosts.length,
+            }
+          : null,
         authorizationPolicyReady: !!approvedAuthorization,
         authorizationPolicyBody: approvedAuthorization?.body ?? null,
         starterApprovalWording: STARTER_APPROVAL_WORDING,

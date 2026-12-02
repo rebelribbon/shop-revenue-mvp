@@ -230,3 +230,7 @@ and reaching money tools and returning to the approved workspace at phone sizes.
 - Multi-photo uploads resize decodable images to at most 1600px, upload with per-file progress/retry, and preserve the active form. Unsupported HEIC decoding falls back to the original with the existing size/type limits. Uploaded media remains private until advisor selection.
 - Bridge validation uses inline alerts. Customer bulk approval is an explicit button that only sets decisions; it never signs or submits.
 - Validation: lint/type/format, immutable fixture hashes, atomic rollback/idempotency and scope tests, and phone/desktop browser regression checks are required before release. Chromium checks do not establish real-device or full WCAG certification.
+
+- Follow-up batch: owner-only CSV preview/import handles quoted CSV, ambiguous contact/vehicle matches, tenant separation and atomic rollback. New pages use the existing native automotive shell.
+- The Automotive job clock exposes existing recorded time with assignment checks and one active clock per person; stopping remains available when subscription access changes.
+- Owner Home distinguishes collections, outstanding invoices and estimated invoice-month profit; missing costs and earlier invoice-month collections remain visible. Existing booking requests, deposits, follow-ups, reviews and weekly summaries are now reachable from their Settings category.

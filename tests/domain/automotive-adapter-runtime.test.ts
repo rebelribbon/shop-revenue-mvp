@@ -22,6 +22,7 @@ function runtime() {
     crypto: webcrypto,
     URLSearchParams,
     URL,
+    setInterval: () => 0,
     setTimeout,
     clearTimeout,
     localStorage: { getItem: () => null, setItem: () => {} },

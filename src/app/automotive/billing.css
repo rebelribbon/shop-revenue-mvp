@@ -676,3 +676,21 @@ body.billing-view {
 .tech-check-options {
   flex-wrap: wrap;
 }
+
+.clock-panel,
+.owner-answers {
+  margin-bottom: 24px;
+}
+.clock-panel {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.clock-panel h2 {
+  font-size: 18px;
+}
+.clock-panel > p {
+  flex-basis: 100%;
+}

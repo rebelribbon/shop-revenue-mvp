@@ -1140,3 +1140,100 @@ test("quick and skipped checklists keep their scope visible in the technician wo
     ).toBeDisabled();
   }
 });
+
+test("owner reviews CSV rows before importing and finds imported vehicles", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  const marker = randomUUID().slice(0, 8);
+  await page.goto("/automotive?view=settings&section=business");
+  await page
+    .getByRole("link", { name: "Import customers & vehicles", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Import customers & vehicles",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const csv = `first_name,last_name,email,phone,year,make,model,plate\nImport,${marker},${marker}@example.test,,2020,Honda,Civic,${marker}1\nBad,Row,,123,,,,\nImport,${marker},${marker}@example.test,,2021,Ford,F150,${marker}2`;
+  await page.getByLabel(/Customer CSV file/).setInputFiles({
+    name: "customers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+  await page
+    .getByRole("button", { name: "Preview import", exact: true })
+    .click();
+  const preview = page.getByRole("region", {
+    name: "Import preview",
+    exact: true,
+  });
+  await expect(preview).toContainText("2 of 3 rows selected");
+  await expect(
+    page.getByLabel("Import CSV row 3", { exact: true }),
+  ).toBeDisabled();
+  await auditUX(page);
+  await page
+    .getByRole("button", { name: "Import 2 selected rows", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "New customers: 1. New vehicles: 2.",
+  );
+  await page.goto("/automotive?view=customers");
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Import " + marker })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Import " + marker, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("2020 Honda Civic", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText("2021 Ford F150", { exact: true }).first(),
+  ).toBeVisible();
+});
+
+test("the job clock starts, survives refresh and stops from the Automotive workspace", async ({
+  page,
+}) => {
+  await signInAutomotive(page);
+  const response = await page.request.post("/automotive/actions", {
+    data: {
+      operation: "ro.checkin",
+      clientRequestId: randomUUID(),
+      payload: {
+        newCustomer: { firstName: "Clock", lastName: randomUUID().slice(0, 8) },
+        newVehicle: { year: 2020, make: "Honda", model: "Civic" },
+        mileageIn: null,
+        concerns: "Diagnose a noise",
+        technicianUserId: "",
+      },
+    },
+  });
+  const body = await response.json();
+  expect(body.ok, JSON.stringify(body)).toBe(true);
+  await page.goto(`/automotive?ro=${body.data.id}&tab=diagnosis`);
+  await page
+    .getByRole("button", { name: "Start my clock", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Stop my clock", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "My job clock", exact: true }),
+  ).toContainText("Running on");
+  await page
+    .getByRole("button", { name: "Stop my clock", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Start my clock", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "My job clock", exact: true }),
+  ).not.toContainText("Running on");
+});

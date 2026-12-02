@@ -1149,11 +1149,13 @@ settings = function(){
     '<label class="span"><input name="taxConfirmed" type="checkbox" value="on"> I confirm this is the tax rate I chose for my business.</label>' +
     '<div class="span form-actions"><button class="btn primary">Save business settings</button></div></form>' :
     '<p class="sub">' + esc(data.business) + ' · Automotive Repair</p><p class="secondarytext">Only the owner can change tax or company details.</p>';
+  const operations = role()==="owner" ? '<section class="card card-pad"><h2>Customer records & scheduling</h2><p class="sub">Bring in existing records, accept appointment requests, and control follow-ups.</p><div class="stack"><a class="btn" href="/app/settings/import">Import customers & vehicles</a><a class="btn" href="/app/settings/export">Export shop records</a><a class="btn" href="/app/settings/booking">Online booking requests</a><a class="btn" href="/app/settings/follow-ups">Follow-ups, reviews & weekly summary</a></div></section>' : '';
+  const documentTools = role()==="owner" ? '<section class="card card-pad"><h2>Prices, documents & deposits</h2><div class="stack"><a class="btn" href="/app/settings/common-jobs">Common jobs & saved prices</a><a class="btn" href="/app/settings/invoices">Invoice layout & deposits</a><a class="btn" href="/app/settings/documents">Additional customer documents</a></div></section>' : '';
   const sections={
-    business:{title:"Business",about:"Contact details, address, time zone, tax and hourly rates.",body:'<section class="card card-pad"><h2>Business profile</h2>'+profile+'</section>'},
+    business:{title:"Business",about:"Contact details, address, time zone, tax and hourly rates.",body:'<section class="card card-pad"><h2>Business profile</h2>'+profile+'</section>'+operations},
     team:{title:"Team & access",about:"Invite employees and manage their roles and access.",body:team},
     payments:{title:"Billing & payments",about:"Your Shop Revenue subscription and customer payment connection.",body:shopBillingSettings()+shopStripeSettings()},
-    documents:{title:"Estimates & documents",about:"The authorization terms your customers review and sign.",body:shopAuthorizationSettings()+'<section class="card card-pad"><h2>Inspection checklist & evidence</h2><p class="sub">Choose Full, Quick or diagnosis only for new ROs, and whether photos or a summary video are required.</p><a class="btn" href="/app/settings/inspection">Inspection settings</a></section>'},
+    documents:{title:"Estimates & documents",about:"The authorization terms your customers review and sign.",body:documentTools+shopAuthorizationSettings()+'<section class="card card-pad"><h2>Inspection checklist & evidence</h2><p class="sub">Choose Full, Quick or diagnosis only for new ROs, and whether photos or a summary video are required.</p><a class="btn" href="/app/settings/inspection">Inspection settings</a></section>'},
     account:{title:"Account & security",about:"Sign-in verification, saved setup and signing out.",body:'<section class="card card-pad"><h2>Your account</h2><p class="sub">Signed in as '+esc(staff(data.actor).name)+'.</p><div class="stack"><a class="btn" href="/verify?settings=1&next=%2Fautomotive%3Fview%3Dsettings%26section%3Daccount">Sign-in security</a>'+(role()==="owner"?'<a class="btn" href="/start">Review business setup</a>':'')+'<form action="/auth/sign-out" method="post"><button class="btn" type="submit">Sign out</button></form></div></section>'}
   };
   if(role()!=="owner"){delete sections.payments;delete sections.documents;}
@@ -1462,6 +1464,8 @@ const originalBillingRender = render;
 render = function(){
   document.body.classList.toggle("billing-view", ["billing","payments","authorization"].includes(ui.page));
   originalBillingRender();
+  const content=document.getElementById("content");
+  if(content)content.insertAdjacentHTML("afterbegin",clockPanel());
 };
 if(initialView.get("new")==="1" && role()!=="technician"){
   ui.page="jobs";
@@ -1740,3 +1744,41 @@ const completeTechOverview=techOverview, completeTechMiniProgress=techMiniProgre
 techOverview=function(r){return completeTechOverview(r).replace('all 40 inspection checks',r.inspectionMode==='skip'?'the diagnosis only':(r.inspectionItems||[]).length+' selected inspection checks');};
 techMiniProgress=function(r){const html=completeTechMiniProgress(r);return r.inspectionMode==='full'?html:html.replaceAll('40',String((r.inspectionItems||[]).length));};
 roMedia=function(r){let html=completeTechMedia(r).replace('40 checks and a saved diagnosis are required.','The selected checklist and a saved diagnosis are required.');if((r.inspectionItems||[]).length!==40&&techInspectionProgress(r)===(r.inspectionItems||[]).length&&ensureTech(r).diagnosis.saved&&!techFindings(r).some(f=>!f.note?.trim()))html=html.replace('class="btn primary" disabled onclick="submitInspectionComplete','class="btn primary" onclick="submitInspectionComplete');return html;};
+
+// The time clock uses the same ledger and assignment checks as native job pages.
+let clockBusy=false;
+function clockPanel() {
+  const r=roBy(ui.selectedRo), running=data.clock;
+  const canStart=r&&["inspection","repair"].includes(r.stage)&&(role()==="owner"||r.tech===data.actor);
+  if(!running&&!canStart)return "";
+  const minutes=running?Math.max(0,Math.floor((Date.now()-new Date(running.startedAt).getTime())/60000)):0;
+  return '<section class="card card-pad clock-panel" aria-label="My job clock"><div><h2>My job clock</h2><p class="sub">'+(running?'Running on '+esc(roBy(running.jobId)?.num||'your previous RO')+' · <span data-clock-minutes>'+minutes+'</span> min':'Clock actual time while you diagnose or repair this vehicle.')+'</p></div><div class="btnrow">'+(running?'<button class="btn" type="button" '+(clockBusy?'disabled':'')+' onclick="changeJobClock(\'stop\')">Stop my clock</button>':'')+(canStart&&running?.jobId!==r.id?'<button class="btn" type="button" '+(clockBusy?'disabled':'')+' onclick="changeJobClock(\'start\',\''+r.id+'\')">'+(running?'Switch clock to this RO':'Start my clock')+'</button>':'')+'</div><p class="sub">Switching ROs stops your previous clock. Stop at breaks and when you finish; recorded time is used for job labor cost.</p></section>';
+}
+async function changeJobClock(action,id) {
+  if(clockBusy)return;
+  clockBusy=true;
+  try {
+    const result=await liveWrite("clock."+action,action==="start"?{jobId:id}:{});
+    data.clock=action==="start"?{id:result.id,jobId:id,startedAt:new Date().toISOString()}:null;
+    const old=document.querySelector('.clock-panel');
+    if(old)old.outerHTML=clockPanel();
+  } catch(error){showInlineMessage(error.message||"Could not save the clock change.");}
+  finally {clockBusy=false;const old=document.querySelector('.clock-panel');if(old)old.outerHTML=clockPanel();}
+}
+setInterval(()=>{
+  if(!data.clock)return;
+  const minutes=Math.max(0,Math.floor((Date.now()-new Date(data.clock.startedAt).getTime())/60000));
+  document.querySelectorAll('[data-clock-minutes]').forEach(el=>el.textContent=String(minutes));
+},60000);
+const beforeOwnerAnswers=dashboard;
+dashboard=function() {
+  let html=beforeOwnerAnswers();
+  const m=data.ownerMoney;
+  if(role()!=="owner"||!m)return html;
+  const costWarning=m.unknownCostJobs||m.unknownCounterSales;
+  const title=m.month?new Date(m.month+"-15T12:00:00Z").toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"}):"This month";
+  const metrics='<section class="card card-pad owner-answers" aria-label="Owner money answers"><h2>'+esc(title)+' · shop money</h2><div class="grid stats">'+stat("Money collected",money(m.collectedCents/100),"Payments received this month, including tax")+stat("Customers still owe",money(m.owedCents/100),"Outstanding invoice balances")+stat("Estimated profit",m.estimatedProfitCents===null?"Not ready":money(m.estimatedProfitCents/100),costWarning?"Add missing job costs to calculate profit":"Based on invoices issued this month, costs and recorded overhead")+'</div>'+(m.estimatedLaborJobs?'<p class="sub">'+m.estimatedLaborJobs+' job(s) use estimated labor costs.</p>':'')+(m.collectionMonths?.length?'<p class="notice">Some payments received this month belong to invoices issued in '+esc(m.collectionMonths.join(', '))+'. Their sales and profit stay in the invoice month.</p>':'')+(m.collectionMissingCosts?'<p class="notice">'+m.collectionMissingCosts+' earlier paid invoice(s) still need costs. Review Money & expenses.</p>':'')+'<a class="btn" href="/app/money">Review money & expenses</a></section>';
+  const calls=(data.tasks||[]).filter(t=>t.status==="open"&&t.customer&&customer(t.customer)?.phone).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,5);
+  const followups=calls.length?'<section class="card card-pad" aria-label="Call priorities"><h2>Who to follow up first</h2><p class="sub">Open tasks with a phone number, earliest due first. Review the customer record before calling.</p>'+calls.map(t=>'<div class="item"><div class="item-main"><b>'+esc(customer(t.customer).name)+'</b><p class="secondarytext">'+esc(t.detail||t.title||'Follow up')+(t.due?' · Due '+esc(t.due):'')+'</p></div><a class="btn small" href="tel:'+esc(customer(t.customer).phone.replace(/[^+0-9]/g,''))+'">Call</a><a class="btn small" href="/automotive?customer='+encodeURIComponent(t.customer)+'">Open customer</a></div>').join('')+'</section>':'';
+  return metrics+followups+html;
+};

@@ -22,6 +22,14 @@ export default async function SettingsPage() {
       </form>
       <div className="settings-grid">
         {s.role === "owner" && (
+          <Link className="card settings-link" href="/app/settings/import">
+            <strong>Import customers & vehicles</strong>
+            <span className="muted">
+              Preview a CSV and match existing records before saving
+            </span>
+          </Link>
+        )}
+        {s.role === "owner" && (
           <Link className="card settings-link" href="/app/settings/inspection">
             <strong>Inspection requirements</strong>
             <span className="muted">

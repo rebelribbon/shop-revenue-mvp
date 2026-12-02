@@ -14,6 +14,7 @@ export const startClockAction = defineShopAction({
 
 export const stopClockAction = defineShopAction({
   name: "stopClock",
+  allowWhenUnpaid: true,
   technicianAccess: async () => {},
   input: z.object({}),
   run: ({ tx, meta }) => stopClock(tx, meta),
