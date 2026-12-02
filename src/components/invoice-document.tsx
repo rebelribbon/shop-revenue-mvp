@@ -1,3 +1,4 @@
+import { lineName, repairGroups } from "@/lib/repair-groups";
 import type { ReactNode } from "react";
 import type { InvoiceSnapshot } from "@/db/schema";
 import type { InvoiceDisplay } from "@/lib/invoice-display";
@@ -56,22 +57,30 @@ export function InvoiceDocument({
         {d.serviceLabel && target ? ` · ${target}` : ""}
       </p>
       {d.jobTitle && <h3>{s.title}</h3>}
-      <ul>
-        {s.lines.map((l) => (
-          <li key={l.id}>
-            {l.description}
-            {d.lineDetail
-              ? ` — ${l.quantity} × ${formatMoney(l.unitPriceCents)} = `
-              : " — "}
-            {formatMoney(l.totalCents)}
-            {d.taxableLabels
-              ? l.taxable === false
-                ? " · Not taxable"
-                : " · Taxable"
-              : ""}
-          </li>
-        ))}
-      </ul>
+      {repairGroups(s.lines).map((group) => (
+        <div className="estimate-repair-group" key={group.id}>
+          <p>
+            <strong>{group.label}</strong> —{" "}
+            <strong>{formatMoney(group.totalCents)}</strong>
+          </p>
+          <ul>
+            {group.lines.map((l) => (
+              <li key={l.id}>
+                {lineName(l, group)}
+                {d.lineDetail
+                  ? ` — ${l.quantity}${l.kind === "labor" ? " hrs" : ""} × ${formatMoney(l.unitPriceCents)} = `
+                  : " — "}
+                {formatMoney(l.totalCents)}
+                {d.taxableLabels
+                  ? l.taxable === false
+                    ? " · Not taxable"
+                    : " · Taxable"
+                  : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       <p>
         Subtotal: {formatMoney(s.subtotalCents)} · Sales tax ({s.taxBps / 100}
         %): {formatMoney(s.taxCents)}

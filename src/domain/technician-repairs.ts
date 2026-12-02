@@ -138,6 +138,34 @@ export async function saveRepairLine(
       : "Repair work saved.",
   };
 }
+// One repair (its labor and parts) is worked and finished as a unit. Each
+// underlying line still gets its own durable record for the audit trail.
+export async function saveRepairGroup(
+  tx: TenantTx,
+  meta: RequestMeta,
+  input: {
+    jobId: string;
+    versionId: string;
+    lineIds: string[];
+    done: boolean;
+    notes: string;
+  },
+) {
+  const notes =
+    input.notes.trim() || (input.done ? "Completed as approved." : "");
+  for (const lineId of input.lineIds)
+    await saveRepairLine(tx, meta, {
+      jobId: input.jobId,
+      versionId: input.versionId,
+      lineId,
+      started: true,
+      done: input.done,
+      notes,
+    });
+  return {
+    message: input.done ? "Repair marked done." : "Repair reopened.",
+  };
+}
 export async function saveRepairQa(
   tx: TenantTx,
   input: {
@@ -187,16 +215,16 @@ export async function submitCompletedRepairs(
       "VALIDATION",
       "Finish and document every authorized repair first.",
     );
-  if (!state.qualityCheck || !state.postRepairNotes.trim())
+  if (!state.qualityCheck)
     throw new AppError(
       "VALIDATION",
-      "Complete the final QA check and its notes before submitting.",
+      "Confirm the final quality check before submitting.",
     );
   return recordJobProgress(tx, meta, {
     jobId: input.jobId,
     versionId: input.versionId,
     expectedStatus: "in_progress",
     status: "completed",
-    note: state.postRepairNotes,
+    note: state.postRepairNotes.trim() || "Final quality check completed.",
   });
 }

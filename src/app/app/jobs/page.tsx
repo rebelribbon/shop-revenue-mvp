@@ -87,6 +87,7 @@ import { getInspection } from "@/domain/inspections";
 import { withInspectionRecommendations } from "@/lib/inspection-estimate";
 import { InspectionForm } from "@/components/inspection-form";
 import { RoCosts } from "@/components/ro-costs";
+import { QuickInvoiceButton } from "@/components/quick-invoice";
 import { startClockAction, stopClockAction } from "@/server/actions/job-profit";
 import { withTenant } from "@/db/tenant";
 import { listAppointmentChoices } from "@/domain/appointments";
@@ -426,6 +427,14 @@ export default async function JobsPage({
     jobInput.safeParse(selected.data).data?.inspectionFirst === true;
   const statusLabels = jobStatusLabels(type);
   const statusOf = (id: string) => jobStatus(data.workflows.get(id)!);
+  // On the RO itself, a finalized estimate nobody has sent yet must not read
+  // as "sent". Lists keep the shared status vocabulary.
+  const roStatusLabel = (id: string) => {
+    const flow = data.workflows.get(id);
+    return flow?.stage === "awaiting" && !flow.sharedEstimate
+      ? "Ready to send"
+      : statusLabels[statusOf(id)];
+  };
   const estimateName = auto ? "estimate" : "bid";
   const shopName = data.profile?.dba || data.profile?.legalName || "the shop";
   const draftPhone =
@@ -620,7 +629,18 @@ export default async function JobsPage({
               readOnly={s.actor.type === "support"}
             />
             <section className="card">
-              <h2>{assignedInput?.title || "Repair order"}</h2>
+              <h2>
+                {(() => {
+                  const v = data.options.vehicles.find(
+                    (o) => o.id === assignedInput?.vehicleId,
+                  );
+                  return v
+                    ? [v.year, v.make, v.model].filter(Boolean).join(" ")
+                    : "";
+                })() ||
+                  assignedInput?.title ||
+                  "Repair order"}
+              </h2>
               {(assignedInput?.concerns ||
                 assignedInput?.mileageIn != null) && (
                 <div className="ro-check-in" aria-label="Check-in">
@@ -675,22 +695,46 @@ export default async function JobsPage({
                 lines={flow.approved.map((l) => ({
                   id: l.id,
                   description: l.description,
+                  kind: l.kind,
+                  quantity: l.quantity,
+                  totalCents: l.totalCents,
                 }))}
                 initial={data.repairState}
                 complete={flow.work === "completed"}
               />
             )}
-            {data.inspection?.complete && (
-              <Link
-                className="btn primary technician-complete-action"
-                data-ux-primary="true"
-                href={
-                  ownerAsTechnician ? "/app/jobs?mode=technician" : "/app/tasks"
-                }
-              >
-                Return to my assigned work
-              </Link>
-            )}
+            {data.inspection?.complete &&
+              // The owner who inspected is usually also the advisor: go
+              // straight to pricing instead of back to the work list.
+              (ownerAsTechnician && !flow?.latest ? (
+                <p className="money-actions">
+                  <Link
+                    className="btn primary technician-complete-action"
+                    data-ux-primary="true"
+                    href={`/app/jobs?edit=${selected.id}`}
+                  >
+                    Price the estimate now
+                  </Link>
+                  <Link
+                    className="btn secondary"
+                    href="/app/jobs?mode=technician"
+                  >
+                    Back to my assigned work
+                  </Link>
+                </p>
+              ) : (
+                <Link
+                  className="btn primary technician-complete-action"
+                  data-ux-primary="true"
+                  href={
+                    ownerAsTechnician
+                      ? "/app/jobs?mode=technician"
+                      : "/app/tasks"
+                  }
+                >
+                  Return to my assigned work
+                </Link>
+              ))}
           </>
         ) : (
           <>
@@ -892,7 +936,7 @@ export default async function JobsPage({
                 </div>
                 {flow && (
                   <span className={statusTone(statusOf(selected.id))}>
-                    {statusLabels[statusOf(selected.id)]}
+                    {roStatusLabel(selected.id)}
                   </span>
                 )}
               </div>
@@ -1144,6 +1188,16 @@ export default async function JobsPage({
                     <h2 className="profile-title">
                       {inspectionFirst ? (
                         flow?.latest?.estimate.snapshot.vehicleLabel ||
+                        (() => {
+                          const v = data.options.vehicles.find(
+                            (o) => o.id === input.vehicleId,
+                          );
+                          return v
+                            ? [v.year, v.make, v.model]
+                                .filter(Boolean)
+                                .join(" ")
+                            : "";
+                        })() ||
                         selected.title ||
                         "Repair order"
                       ) : (
@@ -1175,7 +1229,7 @@ export default async function JobsPage({
                   </div>
                   {flow && (
                     <span className={statusTone(statusOf(selected.id))}>
-                      {statusLabels[statusOf(selected.id)]}
+                      {roStatusLabel(selected.id)}
                     </span>
                   )}
                 </header>
@@ -1335,7 +1389,7 @@ export default async function JobsPage({
                     reviewHref={`/app/jobs?job=${selected.id}#customer-proposal-review`}
                     technicianAssigned={!!data.assignee}
                     stage={flow?.stage}
-                    statusLabel={statusLabels[statusOf(selected.id)]}
+                    statusLabel={roStatusLabel(selected.id)}
                     editHref={`/app/jobs?edit=${selected.id}`}
                     documentsHref={`/app/jobs?job=${selected.id}&tab=files`}
                     proposalHref={
@@ -1344,6 +1398,27 @@ export default async function JobsPage({
                         : undefined
                     }
                     workflowHref={`/app/jobs?job=${selected.id}#ro-workflow`}
+                    paymentHref={
+                      flow?.currentInvoice
+                        ? `/app/invoices?invoiceId=${flow.currentInvoice.id}`
+                        : undefined
+                    }
+                    invoiceAction={
+                      flow?.stage === "bill" &&
+                      flow.latest &&
+                      !flow.currentInvoice &&
+                      s.actor.type !== "support" ? (
+                        <QuickInvoiceButton
+                          versionId={flow.latest.estimate.id}
+                          amountLabel={money(
+                            estimateTotals(
+                              flow.approved,
+                              flow.latest.estimate.snapshot.taxBps,
+                            ).totalCents,
+                          )}
+                        />
+                      ) : undefined
+                    }
                     technicianHref={
                       s.role === "owner" && data.assignee === s.actor.id
                         ? `/app/jobs?job=${selected.id}&mode=technician`

@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { canManageTeam, currentMemberRole } from "@/domain/membership";
 import { requireAssignedJob } from "@/domain/job-access";
 import {
+  saveRepairGroup,
   saveRepairLine,
   saveRepairQa,
   submitCompletedRepairs,
@@ -38,6 +39,27 @@ export const saveAutomotiveRepairLineAction = defineShopAction({
   run: async ({ tx, meta }, input) => {
     await authorizeTechnician(tx);
     return saveRepairLine(tx, meta, input);
+  },
+});
+export const saveAutomotiveRepairGroupAction = defineShopAction({
+  name: "saveAutomotiveRepairGroup",
+  technicianAccess: requireAssignedJob,
+  input: jobVersion.extend({
+    lineIds: z
+      .array(
+        z
+          .string()
+          .regex(/^(?:part|labor)-[0-9]+$/)
+          .max(60),
+      )
+      .min(1)
+      .max(100),
+    done: z.boolean(),
+    notes: z.string().max(2000),
+  }),
+  run: async ({ tx, meta }, input) => {
+    await authorizeTechnician(tx);
+    return saveRepairGroup(tx, meta, input);
   },
 });
 export const saveAutomotiveRepairQaAction = defineShopAction({

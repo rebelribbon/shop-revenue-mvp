@@ -24,7 +24,13 @@ export function withInspectionRecommendations(
     if (item.addedToJob) continue;
     const recommendation = (item.recommendedWork || item.note).trim();
     if (!recommendation) continue;
-    const description = (item.label + ": " + recommendation).slice(0, 200);
+    // "Replace front brake pads" reads cleanly on its own; a bare finding
+    // note still needs the inspection item for context.
+    const description = (
+      item.recommendedWork?.trim()
+        ? recommendation
+        : item.label + ": " + recommendation
+    ).slice(0, 130);
     const key = description.toLocaleLowerCase();
     if (existing.has(key)) continue;
     existing.add(key);

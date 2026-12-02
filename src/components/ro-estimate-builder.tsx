@@ -27,12 +27,19 @@ const amount = (value: number | null) =>
   value === null ? "" : String(value / 100);
 const partPrefix = (name: string) => name.slice(0, 130) + " · ";
 
-function fromJob(input: JobInput): Repair[] {
+function fromJob(input: JobInput, rate: number, cost: number): Repair[] {
   const labor = input.labor.length ? input.labor : [];
   const repairs: Repair[] = labor.map((line, index) => ({
     id: "labor-" + index,
     name: line.description,
-    labor: { ...line },
+    // Recommendations arrive unpriced. Start them at the shop's saved labor
+    // rate and cost so the advisor only changes what differs.
+    labor: {
+      ...line,
+      sellRateCents: line.sellRateCents || rate,
+      costRateCents:
+        line.costRateCents ?? (line.fromInspection && cost ? cost : null),
+    },
     parts: [],
   }));
   const ungrouped: Part[] = [];
@@ -98,8 +105,9 @@ export function RoEstimateBuilder({
 }) {
   const ready = useActionHydration();
   const router = useRouter();
-  const [repairs, setRepairs] = useState<Repair[]>(() => fromJob(initial));
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [repairs, setRepairs] = useState<Repair[]>(() =>
+    fromJob(initial, laborRateCents, laborCostCents),
+  );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -109,6 +117,53 @@ export function RoEstimateBuilder({
       current.map((r) => (r.id === id ? callback(r) : r)),
     );
     setMessage("");
+  }
+  // A rate typed once fills every other repair that still has none, so a
+  // shop without saved rates does not retype the same numbers per repair.
+  function setLaborRate(id: string, key: "sellRateCents", value: number): void;
+  function setLaborRate(
+    id: string,
+    key: "costRateCents",
+    value: number | null,
+  ): void;
+  function setLaborRate(
+    id: string,
+    key: "sellRateCents" | "costRateCents",
+    value: number | null,
+  ) {
+    setRepairs((current) =>
+      current.map((r) =>
+        r.id === id
+          ? { ...r, labor: { ...r.labor, [key]: value } }
+          : value !== null &&
+              (key === "sellRateCents"
+                ? !r.labor.sellRateCents
+                : r.labor.costRateCents === null)
+            ? { ...r, labor: { ...r.labor, [key]: value } }
+            : r,
+      ),
+    );
+    setMessage("");
+  }
+  // Price follows cost through the shop's markup tiers until the advisor
+  // types a price of their own.
+  function setPartCost(id: string, partIndex: number, value: number | null) {
+    change(id, (r) => ({
+      ...r,
+      parts: r.parts.map((p, i) => {
+        if (i !== partIndex) return p;
+        const previous = markedUpPrice(p.unitCostCents, markup);
+        const auto =
+          !p.unitPriceCents ||
+          (previous !== null && p.unitPriceCents === previous);
+        const next = markedUpPrice(value, markup);
+        return {
+          ...p,
+          unitCostCents: value,
+          unitPriceCents: auto && next !== null ? next : p.unitPriceCents,
+        };
+      }),
+    }));
   }
   const total = repairs.reduce(
     (sum, repair) =>
@@ -188,365 +243,282 @@ export function RoEstimateBuilder({
       <header className="ro-pricing-compact-header">
         <div>
           <p className="muted">
-            PARTS &amp; LABOR ·{" "}
-            {Math.min(activeIndex + 1, Math.max(repairs.length, 1))} OF{" "}
-            {repairs.length || 1}
+            PARTS &amp; LABOR · {repairs.length}{" "}
+            {repairs.length === 1 ? "REPAIR" : "REPAIRS"}
           </p>
           <h2>Price recommended repairs</h2>
         </div>
         <strong>{dollars(total)}</strong>
       </header>
 
-      {repairs.map((repair, index) =>
-        index !== activeIndex ? null : (
-          <section
-            key={repair.id}
-            className="ro-estimate-repair"
-            aria-label={`Repair ${index + 1}`}
-          >
-            <div className="ro-estimate-repair-head">
-              <h3>{repair.name || `New repair ${index + 1}`}</h3>
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => {
-                  setRepairs((current) =>
-                    current.filter((r) => r.id !== repair.id),
-                  );
-                  setActiveIndex((current) =>
-                    Math.max(
-                      0,
-                      current - (index === repairs.length - 1 ? 1 : 0),
-                    ),
-                  );
-                }}
-                disabled={!ready || pending}
-              >
-                Remove
-              </button>
-            </div>
-            <details
-              className="ro-pricing-description"
-              open={!repair.name.trim()}
+      {!markup.length && (
+        <p className="muted">
+          Tip: set your parts markup once in{" "}
+          <Link href="/app/settings/workflow">Settings → Shop workflow</Link>{" "}
+          and part prices fill in from your cost.
+        </p>
+      )}
+      {repairs.map((repair, index) => (
+        <section
+          key={repair.id}
+          className="ro-estimate-repair"
+          aria-label={`Repair ${index + 1}`}
+        >
+          <div className="ro-estimate-repair-head">
+            <h3>{repair.name || `New repair ${index + 1}`}</h3>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() =>
+                setRepairs((current) =>
+                  current.filter((r) => r.id !== repair.id),
+                )
+              }
+              disabled={!ready || pending}
             >
-              <summary>
-                {repair.name.trim()
-                  ? "Edit repair description"
-                  : "Describe repair"}
-              </summary>
+              Remove
+            </button>
+          </div>
+          <details
+            className="ro-pricing-description"
+            open={!repair.name.trim()}
+          >
+            <summary>
+              {repair.name.trim()
+                ? "Edit repair description"
+                : "Describe repair"}
+            </summary>
+            <label>
+              Repair description
+              <input
+                required
+                maxLength={130}
+                value={repair.name}
+                onChange={(e) =>
+                  change(repair.id, (r) => ({ ...r, name: e.target.value }))
+                }
+                placeholder="Example: Replace leaking upper radiator hose"
+              />
+            </label>
+          </details>
+
+          <fieldset className="ro-estimate-line">
+            <legend>Labor</legend>
+            <div className="ro-estimate-numbers">
               <label>
-                Repair description
+                Hours
                 <input
-                  required
-                  maxLength={130}
-                  value={repair.name}
+                  type="number"
+                  min="0"
+                  max="1000"
+                  step=".01"
+                  inputMode="decimal"
+                  value={amount(repair.labor.estimatedHoursHundredths)}
                   onChange={(e) =>
-                    change(repair.id, (r) => ({ ...r, name: e.target.value }))
+                    change(repair.id, (r) => ({
+                      ...r,
+                      labor: {
+                        ...r.labor,
+                        estimatedHoursHundredths: cents(e.target.value),
+                      },
+                    }))
                   }
-                  placeholder="Example: Replace leaking upper radiator hose"
                 />
               </label>
-            </details>
+              <label>
+                Customer rate / hr ($)
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step=".01"
+                  inputMode="decimal"
+                  value={amount(repair.labor.sellRateCents)}
+                  onChange={(e) =>
+                    setLaborRate(
+                      repair.id,
+                      "sellRateCents",
+                      cents(e.target.value),
+                    )
+                  }
+                />
+              </label>
+              <label>
+                Your cost / hr ($)
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step=".01"
+                  inputMode="decimal"
+                  value={amount(repair.labor.costRateCents)}
+                  onChange={(e) =>
+                    setLaborRate(
+                      repair.id,
+                      "costRateCents",
+                      e.target.value === "" ? null : cents(e.target.value),
+                    )
+                  }
+                  placeholder="Tech pay per hour"
+                />
+              </label>
+            </div>
+          </fieldset>
 
-            <fieldset className="ro-estimate-line">
-              <legend>Labor</legend>
-              <div className="ro-estimate-numbers">
+          <fieldset className="ro-estimate-line">
+            <legend>Parts</legend>
+            {repair.parts.map((part, partIndex) => (
+              <div className="ro-estimate-part" key={partIndex}>
+                <button
+                  className="btn secondary ro-part-remove"
+                  data-ux-utility="true"
+                  type="button"
+                  disabled={!ready || pending}
+                  onClick={() =>
+                    change(repair.id, (r) => ({
+                      ...r,
+                      parts: r.parts.filter((_, i) => i !== partIndex),
+                    }))
+                  }
+                >
+                  Remove this part
+                </button>
                 <label>
-                  Hours
+                  Part
                   <input
-                    type="number"
-                    min="0"
-                    max="1000"
-                    step=".01"
-                    inputMode="decimal"
-                    value={amount(repair.labor.estimatedHoursHundredths)}
+                    required
+                    maxLength={65}
+                    value={part.description}
+                    placeholder="Example: Upper radiator hose"
                     onChange={(e) =>
                       change(repair.id, (r) => ({
                         ...r,
-                        labor: {
-                          ...r.labor,
-                          estimatedHoursHundredths: cents(e.target.value),
-                        },
+                        parts: r.parts.map((p, i) =>
+                          i === partIndex
+                            ? { ...p, description: e.target.value }
+                            : p,
+                        ),
                       }))
                     }
                   />
                 </label>
-                <label>
-                  Customer rate / hr ($)
-                  <input
-                    type="number"
-                    min="0"
-                    max="100000"
-                    step=".01"
-                    inputMode="decimal"
-                    value={amount(repair.labor.sellRateCents)}
-                    onChange={(e) =>
-                      change(repair.id, (r) => ({
-                        ...r,
-                        labor: {
-                          ...r.labor,
-                          sellRateCents: cents(e.target.value),
-                        },
-                      }))
-                    }
-                  />
-                </label>
-              </div>
-              <details className="ro-internal-cost">
-                <summary>
-                  Internal labor cost:{" "}
-                  {repair.labor.costRateCents === null
-                    ? "Required"
-                    : dollars(repair.labor.costRateCents) + "/hr"}{" "}
-                  · Edit
-                </summary>
-                <label>
-                  Shop cost / hr ($)
-                  <input
-                    type="number"
-                    min="0"
-                    max="100000"
-                    step=".01"
-                    inputMode="decimal"
-                    value={amount(repair.labor.costRateCents)}
-                    onChange={(e) =>
-                      change(repair.id, (r) => ({
-                        ...r,
-                        labor: {
-                          ...r.labor,
-                          costRateCents:
-                            e.target.value === ""
-                              ? null
-                              : cents(e.target.value),
-                        },
-                      }))
-                    }
-                    placeholder="Required"
-                  />
-                </label>
-              </details>
-            </fieldset>
-
-            <fieldset className="ro-estimate-line">
-              <legend>Parts</legend>
-              {repair.parts.map((part, partIndex) => (
-                <div className="ro-estimate-part" key={partIndex}>
+                <div className="ro-estimate-numbers">
                   <label>
-                    Part
+                    Qty
                     <input
-                      required
-                      maxLength={65}
-                      value={part.description}
-                      placeholder="Example: Upper radiator hose"
+                      type="number"
+                      min=".01"
+                      step=".01"
+                      max="10000"
+                      inputMode="decimal"
+                      value={part.quantity}
                       onChange={(e) =>
                         change(repair.id, (r) => ({
                           ...r,
                           parts: r.parts.map((p, i) =>
                             i === partIndex
-                              ? { ...p, description: e.target.value }
+                              ? { ...p, quantity: Number(e.target.value) }
                               : p,
                           ),
                         }))
                       }
                     />
                   </label>
-                  <div className="ro-estimate-numbers">
-                    <label>
-                      Qty
-                      <input
-                        type="number"
-                        min=".01"
-                        step=".01"
-                        max="10000"
-                        inputMode="decimal"
-                        value={part.quantity}
-                        onChange={(e) =>
-                          change(repair.id, (r) => ({
-                            ...r,
-                            parts: r.parts.map((p, i) =>
-                              i === partIndex
-                                ? { ...p, quantity: Number(e.target.value) }
-                                : p,
-                            ),
-                          }))
-                        }
-                      />
-                    </label>
-                    <label>
-                      Customer unit price ($)
-                      <input
-                        type="number"
-                        min="0"
-                        max="100000"
-                        step=".01"
-                        inputMode="decimal"
-                        value={amount(part.unitPriceCents)}
-                        onChange={(e) =>
-                          change(repair.id, (r) => ({
-                            ...r,
-                            parts: r.parts.map((p, i) =>
-                              i === partIndex
-                                ? {
-                                    ...p,
-                                    unitPriceCents: cents(e.target.value),
-                                  }
-                                : p,
-                            ),
-                          }))
-                        }
-                      />
-                    </label>
-                  </div>
-                  {markup.length > 0 && (
-                    <button
-                      className="btn secondary"
-                      type="button"
-                      disabled={
-                        !ready ||
-                        pending ||
-                        markedUpPrice(part.unitCostCents, markup) === null
+                  <label>
+                    Your cost each ($)
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000"
+                      step=".01"
+                      inputMode="decimal"
+                      value={amount(part.unitCostCents)}
+                      placeholder="What you pay"
+                      onChange={(e) =>
+                        setPartCost(
+                          repair.id,
+                          partIndex,
+                          e.target.value === "" ? null : cents(e.target.value),
+                        )
                       }
-                      onClick={() =>
+                    />
+                  </label>
+                  <label>
+                    Customer price each ($)
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000"
+                      step=".01"
+                      inputMode="decimal"
+                      value={amount(part.unitPriceCents)}
+                      onChange={(e) =>
                         change(repair.id, (r) => ({
                           ...r,
                           parts: r.parts.map((p, i) =>
                             i === partIndex
                               ? {
                                   ...p,
-                                  unitPriceCents:
-                                    markedUpPrice(p.unitCostCents, markup) ??
-                                    p.unitPriceCents,
+                                  unitPriceCents: cents(e.target.value),
                                 }
                               : p,
                           ),
                         }))
                       }
-                    >
-                      Use parts pricing
-                    </button>
-                  )}
-                  <details className="ro-internal-cost">
-                    <summary>
-                      Internal part cost:{" "}
-                      {part.unitCostCents === null
-                        ? "Required"
-                        : dollars(part.unitCostCents)}{" "}
-                      · Edit
-                    </summary>
-                    <label>
-                      Shop unit cost ($)
-                      <input
-                        type="number"
-                        min="0"
-                        max="100000"
-                        step=".01"
-                        inputMode="decimal"
-                        value={amount(part.unitCostCents)}
-                        placeholder="Required"
-                        onChange={(e) =>
-                          change(repair.id, (r) => ({
-                            ...r,
-                            parts: r.parts.map((p, i) =>
-                              i === partIndex
-                                ? {
-                                    ...p,
-                                    unitCostCents:
-                                      e.target.value === ""
-                                        ? null
-                                        : cents(e.target.value),
-                                  }
-                                : p,
-                            ),
-                          }))
-                        }
-                      />
-                    </label>
-                  </details>
-                  <button
-                    className="btn secondary"
-                    type="button"
-                    disabled={!ready || pending}
-                    onClick={() =>
-                      change(repair.id, (r) => ({
-                        ...r,
-                        parts: r.parts.filter((_, i) => i !== partIndex),
-                      }))
-                    }
-                  >
-                    Remove part
-                  </button>
+                    />
+                  </label>
                 </div>
-              ))}
-              <button
-                type="button"
-                className="btn secondary"
-                disabled={!ready || pending}
-                onClick={() =>
-                  change(repair.id, (r) => ({
-                    ...r,
-                    parts: [
-                      ...r.parts,
-                      {
-                        description: "",
-                        quantity: 1,
-                        unitCostCents: null,
-                        unitPriceCents: 0,
-                        taxable: partsTaxable,
-                      },
-                    ],
-                  }))
-                }
-              >
-                + Add part to this repair
-              </button>
-              {!repair.parts.length && (
-                <p className="muted">
-                  No parts entered for this repair. Add replacement parts when
-                  they are included in the customer price.
-                </p>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="btn secondary"
+              disabled={!ready || pending}
+              onClick={() =>
+                change(repair.id, (r) => ({
+                  ...r,
+                  parts: [
+                    ...r.parts,
+                    {
+                      description: "",
+                      quantity: 1,
+                      unitCostCents: null,
+                      unitPriceCents: 0,
+                      taxable: partsTaxable,
+                    },
+                  ],
+                }))
+              }
+            >
+              + Add part to this repair
+            </button>
+            {!repair.parts.length && (
+              <p className="muted">
+                No parts entered for this repair. Add replacement parts when
+                they are included in the customer price.
+              </p>
+            )}
+          </fieldset>
+          <p className="ro-estimate-total">
+            Repair subtotal:{" "}
+            <strong>
+              {dollars(
+                Math.round(
+                  (repair.labor.estimatedHoursHundredths *
+                    repair.labor.sellRateCents) /
+                    100,
+                ) +
+                  repair.parts.reduce(
+                    (n, p) => n + Math.round(p.quantity * p.unitPriceCents),
+                    0,
+                  ),
               )}
-            </fieldset>
-            <p className="ro-estimate-total">
-              Repair subtotal:{" "}
-              <strong>
-                {dollars(
-                  Math.round(
-                    (repair.labor.estimatedHoursHundredths *
-                      repair.labor.sellRateCents) /
-                      100,
-                  ) +
-                    repair.parts.reduce(
-                      (n, p) => n + Math.round(p.quantity * p.unitPriceCents),
-                      0,
-                    ),
-                )}
-              </strong>
-            </p>
-          </section>
-        ),
-      )}
+            </strong>
+          </p>
+        </section>
+      ))}
 
       <div className="ro-estimate-repair-nav">
-        {activeIndex > 0 && (
-          <button
-            type="button"
-            className="btn secondary"
-            disabled={!ready || pending}
-            onClick={() => setActiveIndex((i) => i - 1)}
-          >
-            Previous repair
-          </button>
-        )}
-        {activeIndex < repairs.length - 1 && (
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!ready || pending}
-            onClick={() => setActiveIndex((i) => i + 1)}
-          >
-            Next repair
-          </button>
-        )}
         <button
           type="button"
           className="btn secondary"
@@ -554,15 +526,24 @@ export function RoEstimateBuilder({
           onClick={() => {
             setRepairs((current) => [
               ...current,
-              newRepair(current.length + 1, laborRateCents, laborCostCents),
+              newRepair(
+                current.length + 1,
+                laborRateCents ||
+                  current.find((r) => r.labor.sellRateCents)?.labor
+                    .sellRateCents ||
+                  0,
+                laborCostCents ||
+                  current.find((r) => r.labor.costRateCents)?.labor
+                    .costRateCents ||
+                  0,
+              ),
             ]);
-            setActiveIndex(repairs.length);
           }}
         >
           + Add another repair
         </button>
       </div>
-      {activeIndex === repairs.length - 1 && (
+      {
         <section className="ro-estimate-save">
           <p>
             Customer subtotal (before tax): <strong>{dollars(total)}</strong>
@@ -572,9 +553,8 @@ export function RoEstimateBuilder({
           </p>
           {!valid && (
             <p className="notice" role="note">
-              Enter each repair name and its prices. For recommended repairs, a
-              labor rate and internal cost are required. Every added part also
-              needs a cost and selling price.
+              Each repair needs a name, a labor rate and your labor cost. Each
+              part needs a name, your cost and a customer price.
             </p>
           )}
           <button
@@ -593,7 +573,7 @@ export function RoEstimateBuilder({
             Back to RO
           </Link>
         </section>
-      )}
+      }
     </section>
   );
 }

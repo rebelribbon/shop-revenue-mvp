@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { JobWorkflow } from "@/domain/job-workflow";
 
@@ -86,6 +87,8 @@ export function RoStageSummary({
   proposalHref,
   workflowHref,
   technicianHref,
+  invoiceAction,
+  paymentHref,
 }: {
   inspectionComplete: boolean;
   hasEstimate: boolean;
@@ -98,6 +101,10 @@ export function RoStageSummary({
   documentsHref: string;
   proposalHref?: string;
   workflowHref?: string;
+  // Bill-stage control that creates the invoice in place.
+  invoiceAction?: ReactNode;
+  // The open invoice, where payment is recorded.
+  paymentHref?: string;
   technicianHref?: string;
 }) {
   const waiting = !inspectionComplete && !hasEstimate;
@@ -142,11 +149,15 @@ export function RoStageSummary({
             : editHref
           : ["awaiting", "declined", "draft"].includes(stage ?? "draft")
             ? (proposalHref ?? documentsHref)
-            : ["ready", "working", "bill", "payment", "attention"].includes(
-                  stage ?? "",
-                )
-              ? workflowHref
-              : null;
+            : ["ready", "working"].includes(stage ?? "") && technicianHref
+              ? technicianHref
+              : ["payment", "attention"].includes(stage ?? "") && paymentHref
+                ? paymentHref
+                : ["ready", "working", "bill", "payment", "attention"].includes(
+                      stage ?? "",
+                    )
+                  ? workflowHref
+                  : null;
   const nextLabel = waiting
     ? "Open technician inspection"
     : !hasEstimate
@@ -154,11 +165,15 @@ export function RoStageSummary({
         ? "Review & finalize packet"
         : "Price parts & labor"
       : ["ready", "working"].includes(stage ?? "")
-        ? "Review approved work"
+        ? technicianHref
+          ? "Do the approved repairs"
+          : "Review approved work"
         : stage === "bill"
           ? "Prepare invoice"
           : ["payment", "attention"].includes(stage ?? "")
-            ? "Review payment"
+            ? paymentHref
+              ? "Take payment"
+              : "Review payment"
             : "Review customer proposal";
 
   return (
@@ -192,11 +207,13 @@ export function RoStageSummary({
       <div className="ro-stage-next">
         <h3>{title}</h3>
         <p className="ro-stage-description">{detail}</p>
-        {nextHref && (
-          <Link className="btn primary" href={nextHref}>
-            {nextLabel}
-          </Link>
-        )}
+        {stage === "bill" && invoiceAction
+          ? invoiceAction
+          : nextHref && (
+              <Link className="btn primary" href={nextHref}>
+                {nextLabel}
+              </Link>
+            )}
         {hasEstimate && !nextHref && stage === "paid" && (
           <span className="muted ro-stage-complete">
             Service workflow complete

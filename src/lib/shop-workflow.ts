@@ -86,29 +86,47 @@ export const shopWorkflowInput = z.object({
 export type ShopWorkflow = z.infer<typeof shopWorkflowInput>;
 
 // Templates are suggestions only. They never select a result or invent a reading.
+// Customer-ready wording. The customer reads these exactly as written, so
+// they never contain instructions to the technician. "__" marks a blank the
+// technician fills in with a measurement.
+export const FINDING_BLANK = "__";
 export function findingSuggestions(label: string) {
   const l = label.toLowerCase();
   if (/brake|rotor|pad/.test(l))
     return [
-      "Uneven wear observed; inspect braking components.",
-      "Wear noted; record the measured thickness below.",
+      "Brake pads measured at __ mm. Replacement is recommended under 3 mm.",
+      "Rotors are scored and worn unevenly, which can cause noise and vibration.",
+      "Brakes are worn unevenly from side to side.",
     ];
-  if (/tire|tyre/.test(l))
+  if (/tire|tyre|wheel/.test(l))
     return [
-      "Uneven tread wear observed; check alignment and tire condition.",
-      "Tread wear noted; record tread depths below.",
+      "Tread depth measured at __/32 in. Replacement is recommended at 4/32 in.",
+      "Tires are wearing unevenly, which usually points to alignment.",
+      "Tire pressure was low; set to the recommended pressure.",
     ];
   if (/filter/.test(l))
-    return ["Filter is visibly dirty; replacement recommended."];
+    return [
+      "Filter is dirty and restricting airflow. Replacement recommended.",
+    ];
   if (/leak|fluid|oil|coolant/.test(l))
     return [
-      "Fluid condition needs attention; record the observed condition below.",
-      "Visible fluid residue; identify the source before recommending repair.",
+      "Fluid is dark and past its service interval.",
+      "Fluid level is low.",
+      "An active leak was found at __.",
     ];
   if (/battery|charging/.test(l))
-    return ["Starting or charging concern; record the test result below."];
+    return [
+      "Battery tested weak (__ CCA). Replacement is recommended before it fails.",
+      "Battery terminals are corroded.",
+    ];
+  if (/warning|light|dash/.test(l))
+    return [
+      "Check engine light is on. Diagnostic code __ points to __.",
+      "A warning light is on and needs further testing.",
+    ];
   return [
-    "Condition needs attention; add your observation or measurement below.",
+    "Worn and due for replacement.",
+    "Needs further testing to confirm the cause.",
   ];
 }
 

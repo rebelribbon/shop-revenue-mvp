@@ -1,5 +1,6 @@
 // Draft inspections stay editable until explicit submission. Submitted findings
 // are frozen in the tenant activity ledger before the assigned advisor is notified.
+import { FINDING_BLANK } from "@/lib/shop-workflow";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { activity, inspection } from "@/db/schema";
@@ -191,13 +192,14 @@ export async function saveInspection(
     input.submit === true &&
     items.some(
       (i) =>
-        ((i.status === "watch" || i.status === "fix") && !i.note.trim()) ||
+        ((i.status === "watch" || i.status === "fix") &&
+          (!i.note.trim() || i.note.includes(FINDING_BLANK))) ||
         (i.status === "fix" && !i.recommendedWork?.trim()),
     )
   ) {
     throw new AppError(
       "VALIDATION",
-      "Caution requires findings; Fail requires findings and recommended work.",
+      "Caution requires findings; Fail requires findings and recommended work. Fill in any __ blanks.",
     );
   }
   if (input.submit === true) {

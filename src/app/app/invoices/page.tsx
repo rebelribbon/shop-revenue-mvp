@@ -114,6 +114,8 @@ export default async function InvoicesPage({
           : ""
       }`,
     }));
+  const tz = data.profile?.timezone ?? "America/Chicago";
+  const todayKey = localDateKey(new Date(), tz);
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
       <h1>Invoices</h1>
@@ -206,38 +208,71 @@ export default async function InvoicesPage({
                   ? "On receipt"
                   : "Not specified — see invoice terms"}
             </p>
+            {/* Taking payment is the reason this page is open: put it first. */}
+            {params.invoiceId === i.id &&
+              !i.voidedAt &&
+              i.balanceCents > 0 &&
+              !data.checkouts.some((c) => c.invoiceId === i.id) &&
+              !data.refunds.some(
+                (r) =>
+                  r.invoiceId === i.id &&
+                  ["creating", "pending"].includes(r.status),
+              ) && (
+                <InvoicePaymentForm id={i.id} balanceCents={i.balanceCents} />
+              )}
+            {params.invoiceId === i.id &&
+              !i.voidedAt &&
+              i.balanceCents === 0 && (
+                <p>
+                  <Link
+                    className="btn primary"
+                    data-page-primary
+                    href={`/app/jobs?job=${i.quoteId}`}
+                  >
+                    Paid — release the vehicle
+                  </Link>
+                </p>
+              )}
             <Link href={`/app/jobs?job=${i.quoteId}`}>
               Job timeline, authorization & work remaining
             </Link>
-            {params.invoiceId === i.id && !i.voidedAt && i.balanceCents > 0 && (
-              <section className="reminder-box" aria-label="Payment reminders">
-                {s.actor.type !== "support" && (
-                  <ActionForm
-                    action={sendReminderAction}
-                    hidden={{ invoiceId: i.id }}
-                    submitLabel="Email a payment reminder"
-                    variant="secondary"
-                  />
-                )}
-                {data.reminders.length > 0 && (
-                  <ul className="reminder-log muted">
-                    {data.reminders.map((r) => (
-                      <li key={r.id}>
-                        {r.status === "sent"
-                          ? "Reminder sent"
-                          : "Couldn’t send"}{" "}
-                        to {r.sentTo} ·{" "}
-                        {r.createdAt.toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                        {r.automatic ? " (automatic)" : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
+            {params.invoiceId === i.id &&
+              !i.voidedAt &&
+              i.balanceCents > 0 &&
+              // A reminder makes sense once the customer has left owing.
+              (localDateKey(i.createdAt, tz) !== todayKey ||
+                data.reminders.length > 0) && (
+                <section
+                  className="reminder-box"
+                  aria-label="Payment reminders"
+                >
+                  {s.actor.type !== "support" && (
+                    <ActionForm
+                      action={sendReminderAction}
+                      hidden={{ invoiceId: i.id }}
+                      submitLabel="Email a payment reminder"
+                      variant="secondary"
+                    />
+                  )}
+                  {data.reminders.length > 0 && (
+                    <ul className="reminder-log muted">
+                      {data.reminders.map((r) => (
+                        <li key={r.id}>
+                          {r.status === "sent"
+                            ? "Reminder sent"
+                            : "Couldn’t send"}{" "}
+                          to {r.sentTo} ·{" "}
+                          {r.createdAt.toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                          {r.automatic ? " (automatic)" : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
             {i.voidReason && <p>Void reason: {i.voidReason}</p>}
             <section className="record-details" id="preview">
               <InvoiceDesigner
@@ -304,7 +339,7 @@ export default async function InvoicesPage({
                     {formatMoney(p.amountCents)} ·{" "}
                     {p.method.replaceAll("_", " ")} ·{" "}
                     {p.createdAt.toLocaleString("en-US", {
-                      timeZone: "America/Chicago",
+                      timeZone: data.profile?.timezone ?? "America/Chicago",
                     })}
                   </p>
                   {p.reference && <p>Reference: {p.reference}</p>}
@@ -390,16 +425,7 @@ export default async function InvoicesPage({
                       )}
                   </div>
                 ))}
-              {!i.voidedAt &&
-                i.balanceCents > 0 &&
-                !data.checkouts.some((c) => c.invoiceId === i.id) &&
-                !data.refunds.some(
-                  (r) =>
-                    r.invoiceId === i.id &&
-                    ["creating", "pending"].includes(r.status),
-                ) && (
-                  <InvoicePaymentForm id={i.id} balanceCents={i.balanceCents} />
-                )}{" "}
+
               {s.role === "owner" && !i.voidedAt && i.paidCents > 0 && (
                 <p className="notice">
                   To void this invoice, reverse the recorded payments below

@@ -6824,3 +6824,14 @@ main.customer-index-page {
 .customer-shop-header > div { flex: 1 1 240px; min-width: 0; }
 .customer-shop-header img { max-width: 100%; height: auto; border-radius: 8px; object-fit: contain; }
 .money-summary-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 24px; }
+
+/* Estimate builder: every repair on one page, remove-part kept out of the
+   way of the price fields. */
+.ro-estimate-repair + .ro-estimate-repair { margin-top: 24px; }
+.ro-part-remove { margin: 0 0 8px auto; display: block; }
+/* Technician repairs: one card per approved repair. */
+.ro-repair-task h3 { margin-top: 0; }
+.ro-repair-task ul { margin: 8px 0 16px; padding-left: 24px; }
+.ro-quick-invoice .muted { margin-top: 8px; }
+.estimate-repair-group ul { margin-top: 0; }
+.docs-paper-repair th { text-align: left; font-weight: 600; }

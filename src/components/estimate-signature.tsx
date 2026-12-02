@@ -1,4 +1,5 @@
 "use client";
+import { lineName } from "@/lib/repair-groups";
 import { useActionHydration } from "./action-hydration";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -249,7 +250,9 @@ export function EstimateSignature({
           <ul className="estimate-repair-breakdown">
             {group.lines.map((line) => (
               <li key={line.id}>
-                {line.kind === "part" ? "Part" : "Labor"}: {line.description}
+                {line.kind === "part"
+                  ? `Part: ${lineName(line, group)}`
+                  : "Labor"}
                 {" · "}
                 {money(line.totalCents)}
                 {choices[line.id] && (
@@ -288,7 +291,7 @@ export function EstimateSignature({
             {group.lines.map((l) => (
               <fieldset key={l.id} className="estimate-decision">
                 <legend>
-                  {l.description}{" "}
+                  {l.kind === "part" ? lineName(l, group) : "Labor"}{" "}
                   <strong className="estimate-decision-price">
                     {money(l.totalCents)}
                   </strong>
