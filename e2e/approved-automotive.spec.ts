@@ -362,6 +362,10 @@ test("the job clock survives reload and holds show the saved reason and age", as
   await page
     .getByRole("button", { name: "Save work status", exact: true })
     .click();
+  // Reload only after the hold is saved.
+  await expect(
+    page.getByRole("region", { name: "Job hold", exact: true }),
+  ).toContainText("Hold saved");
   await page.reload();
   await expect(
     page.getByRole("region", { name: "Job hold", exact: true }),
