@@ -77,9 +77,17 @@ test("owner uses native controls from appointment through explicit customer deci
   await page
     .getByRole("button", { name: "Submit inspection to advisor", exact: true })
     .click();
+  // Submitting moves the RO on to pricing; the confirmation may already be
+  // replaced by the next step.
   await expect(
     page
       .getByText("Inspection submitted to the advisor.", { exact: true })
+      .or(
+        page.getByRole("heading", {
+          name: "Price the inspection recommendations",
+          exact: true,
+        }),
+      )
       .first(),
   ).toBeVisible();
   await page.goto(`/app/jobs?edit=${jobId}`);
@@ -232,7 +240,10 @@ test("owner uses native controls from appointment through explicit customer deci
       exact: true,
     })
     .click();
-  await expect(repairs.getByText(/Repair work is complete/)).toBeVisible();
+  // Finishing moves the RO straight on to invoicing.
+  await expect(
+    page.getByRole("button", { name: /^Create invoice · \$/ }),
+  ).toBeVisible();
   await page.goto(jobUrl);
   const workflow = page.getByRole("region", {
     name: "Job workflow",
