@@ -23,6 +23,7 @@ import { jobReference } from "@/lib/job-reference";
 import { contactTaskLabels, type TaskAction } from "@/lib/task-action";
 import { addLocalDays } from "@/lib/timezone";
 import { updateRecoveryAction } from "@/server/actions/money-finder";
+import { dismissJobTaskAction } from "@/server/actions/jobs";
 import {
   addJobFollowUpAction,
   addTaskAction,
@@ -368,6 +369,9 @@ function TaskItem({
       ? "View job"
       : "View details";
   const canUpdate = !readOnly && !technician && !later && t.source !== "work";
+  // A stale "Assigned RO" task can be cleared without doing the step.
+  const canDismissWork =
+    !readOnly && t.source === "work" && t.kindLabel === "Assigned RO";
   const canLogCall = canUpdate && action?.kind === "call";
   let contactTask: ContactTask | undefined;
   if (
@@ -476,7 +480,7 @@ function TaskItem({
               {action.label}
             </TaskActionLink>
           )}
-          {(related || canLogCall || canUpdate) && (
+          {(related || canLogCall || canUpdate || canDismissWork) && (
             <details className="task-more-actions">
               <summary>More options</summary>
               <div className="task-more-content">
@@ -541,6 +545,14 @@ function TaskItem({
                       variant="secondary"
                     />
                   </>
+                )}
+                {canDismissWork && (
+                  <ActionForm
+                    action={dismissJobTaskAction}
+                    hidden={{ jobId: t.subjectId }}
+                    submitLabel="Dismiss task"
+                    variant="secondary"
+                  />
                 )}
                 {canUpdate && t.source === "rule" && (
                   <ActionForm

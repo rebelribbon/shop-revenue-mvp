@@ -470,6 +470,13 @@
       "when": 1796224532008,
       "tag": "0066_quickbooks_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796240000000,
+      "tag": "0067_job_cancel",
+      "breakpoints": true
     }
   ]
 }

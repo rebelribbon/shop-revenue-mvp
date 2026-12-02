@@ -30,6 +30,8 @@ export async function listCustomerJobs(tx: TenantTx, customerId: string) {
         eq(activity.kind, "job.costed"),
         eq(activity.subjectType, "job"),
         sql`${activity.data}->>'customerId' = ${customerId}`,
+        // Cancelled ROs stay on record but are not shown as jobs.
+        sql`not exists(select 1 from app.job j where j.business_id=${tx.businessId} and j.id=${activity.subjectId} and j.cancelled_at is not null)`,
       ),
     )
     .orderBy(activity.subjectId, desc(activity.occurredAt), desc(activity.id));

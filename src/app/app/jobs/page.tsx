@@ -40,6 +40,7 @@ import { jobMedia as jobMediaTable } from "@/db/schema";
 import { headsUpNotes, listNotes } from "@/domain/memory";
 import { addNoteAction } from "@/server/actions/memory";
 import { ActionForm } from "@/components/action-form";
+import { cancelJobAction } from "@/server/actions/jobs";
 import { cadenceText, untilText } from "@/lib/service-plans";
 import { HydratedMain } from "@/components/hydrated-main";
 import { listCommonJobs } from "@/domain/common-jobs";
@@ -127,6 +128,7 @@ export default async function JobsPage({
     tech?: string;
     mode?: string;
     page?: string;
+    requote?: string;
   }>;
 }) {
   const {
@@ -153,6 +155,7 @@ export default async function JobsPage({
     tech,
     mode,
     page: requestedPage,
+    requote,
   } = await searchParams;
   const boardView = view === "board" && !edit && !job && !creating;
   const s = await requireShopSession("/app/jobs");
@@ -585,6 +588,44 @@ export default async function JobsPage({
   // Technicians get a dedicated assigned-work workspace. The general RO
   // editor, profit, invoices, estimates, customer administration and
   // advisor-only actions are never rendered for technician sessions.
+  // A cancelled RO keeps its history but offers nothing to do except start
+  // over.
+  if (selected?.cancelledAt) {
+    const cancelledInput = jobInput.parse(selected.data);
+    return (
+      <HydratedMain id="main-content" tabIndex={-1}>
+        <h1>Repair order cancelled</h1>
+        <div className="notice">
+          <p>
+            <strong>{selected.title}</strong> was cancelled on{" "}
+            {selected.cancelledAt.toLocaleDateString("en-US", {
+              timeZone: data.profile?.timezone ?? "America/Chicago",
+              dateStyle: "medium",
+            })}
+            {selected.cancelReason ? `: ${selected.cancelReason}` : "."}
+          </p>
+          <p className="muted">
+            Its estimates, signatures and history stay on record. Customer links
+            no longer work.
+          </p>
+        </div>
+        {!technicianWorkspace && (
+          <p className="money-actions">
+            <Link
+              className="btn primary"
+              data-ux-primary="true"
+              href={`/app/jobs?new=1&customerId=${cancelledInput.customerId}${cancelledInput.vehicleId ? `&vehicleId=${cancelledInput.vehicleId}` : ""}`}
+            >
+              Start a new RO for this customer
+            </Link>
+            <Link className="btn secondary" href="/app/jobs">
+              Back to repair orders
+            </Link>
+          </p>
+        )}
+      </HydratedMain>
+    );
+  }
   if (technicianWorkspace) {
     const assignedInput = selected ? jobInput.parse(selected.data) : null;
     return (
@@ -854,6 +895,12 @@ export default async function JobsPage({
               key={selected.version}
               markup={data.workflowSettings.partsMarkup}
               commonJobs={data.commonJobs}
+              requote={requote === "1"}
+              declined={
+                flow?.declined
+                  .filter((l) => l.kind === "labor")
+                  .map((l) => l.description) ?? []
+              }
               initial={jobInput.parse(estimateInitial)}
               laborRateCents={data.profile?.laborSellRateCents}
               laborCostCents={data.profile?.laborCostRateCents}
@@ -1465,6 +1512,45 @@ export default async function JobsPage({
                     }
                   />
                 )}
+                {auto &&
+                  flow?.latest?.authorization &&
+                  flow.declined.length > 0 &&
+                  ["ready", "declined"].includes(flow.stage) &&
+                  !flow.changedSinceEstimate &&
+                  !flow.currentInvoice &&
+                  s.actor.type !== "support" &&
+                  s.role !== "technician" && (
+                    <section
+                      className="card ro-requote"
+                      aria-label="Declined work"
+                    >
+                      <h3>
+                        {flow.latest.estimate.snapshot.customerName} declined{" "}
+                        {money(
+                          flow.declined.reduce((n, l) => n + l.totalCents, 0),
+                        )}{" "}
+                        of work
+                      </h3>
+                      <ul className="muted">
+                        {flow.declined
+                          .filter((l) => l.kind === "labor")
+                          .map((l) => (
+                            <li key={l.id}>{l.description}</li>
+                          ))}
+                      </ul>
+                      <p className="muted">
+                        If price was the reason, lower it and send a revised
+                        estimate. The customer approves again; nothing changes
+                        until they sign.
+                      </p>
+                      <Link
+                        className="btn secondary"
+                        href={`/app/jobs?edit=${selected.id}&requote=1`}
+                      >
+                        Offer declined work at a new price
+                      </Link>
+                    </section>
+                  )}
                 {!auto && data.presentPath && (
                   <p className="ro-present">
                     <a
@@ -2677,6 +2763,37 @@ export default async function JobsPage({
                     ))}
                   </ol>
                 )}
+                {(s.role === "owner" || data.canManageTeam) &&
+                  s.actor.type !== "support" &&
+                  !flow?.currentInvoice && (
+                    <details className="ro-cancel">
+                      <summary>Cancel this RO</summary>
+                      <p className="muted">
+                        Use this to start over when an RO is set up wrong.
+                        Nothing is deleted: history and any signatures stay on
+                        record, customer links stop working, and the RO leaves
+                        your lists and tasks.
+                      </p>
+                      <ActionForm
+                        action={cancelJobAction}
+                        hidden={{ jobId: selected.id }}
+                        submitLabel="Cancel RO"
+                        variant="danger"
+                        confirm="Cancel this RO? You can start a new one for the same customer right after."
+                      >
+                        <label htmlFor={`cancel-reason-${selected.id}`}>
+                          Why are you cancelling?
+                        </label>
+                        <input
+                          id={`cancel-reason-${selected.id}`}
+                          name="reason"
+                          required
+                          maxLength={1000}
+                          placeholder="Estimate set up wrong, starting over"
+                        />
+                      </ActionForm>
+                    </details>
+                  )}
               </article>
             </>
           );
