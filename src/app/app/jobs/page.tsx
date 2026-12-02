@@ -629,18 +629,18 @@ export default async function JobsPage({
               readOnly={s.actor.type === "support"}
             />
             <section className="card">
-              <h2>
-                {(() => {
-                  const v = data.options.vehicles.find(
-                    (o) => o.id === assignedInput?.vehicleId,
-                  );
-                  return v
-                    ? [v.year, v.make, v.model].filter(Boolean).join(" ")
-                    : "";
-                })() ||
-                  assignedInput?.title ||
-                  "Repair order"}
-              </h2>
+              <h2>{assignedInput?.title || "Repair order"}</h2>
+              {(() => {
+                const v = data.options.vehicles.find(
+                  (o) => o.id === assignedInput?.vehicleId,
+                );
+                return v ? (
+                  <p>
+                    <strong>Vehicle:</strong>{" "}
+                    {[v.year, v.make, v.model].filter(Boolean).join(" ")}
+                  </p>
+                ) : null;
+              })()}
               {(assignedInput?.concerns ||
                 assignedInput?.mileageIn != null) && (
                 <div className="ro-check-in" aria-label="Check-in">

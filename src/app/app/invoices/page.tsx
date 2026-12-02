@@ -114,8 +114,6 @@ export default async function InvoicesPage({
           : ""
       }`,
     }));
-  const tz = data.profile?.timezone ?? "America/Chicago";
-  const todayKey = localDateKey(new Date(), tz);
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
       <h1>Invoices</h1>
@@ -236,43 +234,35 @@ export default async function InvoicesPage({
             <Link href={`/app/jobs?job=${i.quoteId}`}>
               Job timeline, authorization & work remaining
             </Link>
-            {params.invoiceId === i.id &&
-              !i.voidedAt &&
-              i.balanceCents > 0 &&
-              // A reminder makes sense once the customer has left owing.
-              (localDateKey(i.createdAt, tz) !== todayKey ||
-                data.reminders.length > 0) && (
-                <section
-                  className="reminder-box"
-                  aria-label="Payment reminders"
-                >
-                  {s.actor.type !== "support" && (
-                    <ActionForm
-                      action={sendReminderAction}
-                      hidden={{ invoiceId: i.id }}
-                      submitLabel="Email a payment reminder"
-                      variant="secondary"
-                    />
-                  )}
-                  {data.reminders.length > 0 && (
-                    <ul className="reminder-log muted">
-                      {data.reminders.map((r) => (
-                        <li key={r.id}>
-                          {r.status === "sent"
-                            ? "Reminder sent"
-                            : "Couldn’t send"}{" "}
-                          to {r.sentTo} ·{" "}
-                          {r.createdAt.toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                          {r.automatic ? " (automatic)" : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              )}
+            {params.invoiceId === i.id && !i.voidedAt && i.balanceCents > 0 && (
+              <section className="reminder-box" aria-label="Payment reminders">
+                {s.actor.type !== "support" && (
+                  <ActionForm
+                    action={sendReminderAction}
+                    hidden={{ invoiceId: i.id }}
+                    submitLabel="Email a payment reminder"
+                    variant="secondary"
+                  />
+                )}
+                {data.reminders.length > 0 && (
+                  <ul className="reminder-log muted">
+                    {data.reminders.map((r) => (
+                      <li key={r.id}>
+                        {r.status === "sent"
+                          ? "Reminder sent"
+                          : "Couldn’t send"}{" "}
+                        to {r.sentTo} ·{" "}
+                        {r.createdAt.toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                        {r.automatic ? " (automatic)" : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
             {i.voidReason && <p>Void reason: {i.voidReason}</p>}
             <section className="record-details" id="preview">
               <InvoiceDesigner
