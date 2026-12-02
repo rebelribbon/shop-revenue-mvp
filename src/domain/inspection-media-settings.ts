@@ -35,7 +35,7 @@ export async function setInspectionMediaRequirements(
   await assertOwner(tx);
   const before = await getInspectionMediaRequirements(tx);
   await tx.execute(
-    sql`UPDATE app.business SET inspection_media_requirements = inspection_media_requirements || ${JSON.stringify({ ...next, checklistMode: next.checklistMode ?? before.checklistMode })}::jsonb, updated_at = now() WHERE id = ${tx.businessId}`,
+    sql`UPDATE app.business SET inspection_media_requirements = inspection_media_requirements || ${JSON.stringify({ ...next, checklistMode: next.checklistMode ?? before.checklistMode })}::jsonb WHERE id = ${tx.businessId}`,
   );
   await audit(tx, meta, {
     action: "business.inspection_media_requirements_updated",
