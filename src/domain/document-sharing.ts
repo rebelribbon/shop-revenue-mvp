@@ -1,4 +1,6 @@
 import { and, eq, sql, isNull } from "drizzle-orm";
+import { readPublicInvoice } from "@/domain/invoices";
+import { canPayOnline } from "@/lib/invoice-pay";
 import {
   business,
   customer,
@@ -64,9 +66,18 @@ export async function getDocumentShare(
   }
   if (hashToken(token) !== row.tokenHash)
     throw new AppError("CONFLICT", "Refresh and use the latest sharing link.");
+  // For an invoice, tell the email and text whether the customer can pay
+  // from the link and how much is due, so the message can say so.
+  const invoiceView =
+    kind === "invoice" ? await readPublicInvoice(token) : null;
   return {
     path: `/${kind}/${token}`,
     kind,
+    payOnline: invoiceView ? canPayOnline(invoiceView) : false,
+    balanceCents: invoiceView
+      ? Math.max(0, invoiceView.totalCents - invoiceView.paidCents)
+      : null,
+    invoiceNumber: invoiceView?.number ?? null,
     ...(await shareRecipient(tx, row.customerId)),
   };
 }

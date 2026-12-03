@@ -11,10 +11,15 @@ import {
 import type { ShareRecipient, PacketDocument } from "@/domain/document-sharing";
 import { ContactLaunchLink, useContactLog } from "./correspondence";
 import { smsDraftHref } from "@/lib/sms-draft";
+import { invoiceLinkLine, invoiceSubject } from "@/lib/invoice-pay";
 
 export type ShareData = ShareRecipient & {
   path: string;
   documents?: PacketDocument[];
+  // Invoices: whether the link offers online payment, and what's due.
+  payOnline?: boolean;
+  balanceCents?: number | null;
+  invoiceNumber?: number | null;
 };
 export function DocumentShare({
   id,
@@ -70,10 +75,20 @@ export function DocumentShare({
     : "";
   const from = data?.senderName ? ` from ${data.senderName}` : "";
   // Texts carry the opt-out line the FCC's standard keywords rely on.
-  const textBody = `Hi ${data?.name ?? ""}, here is your ${kind}${from}: ${url}\n\nReply STOP to opt out.`;
+  // An invoice text names the amount and, when the shop takes cards online,
+  // says the link is where to pay.
+  const linkLine =
+    kind === "invoice" && data
+      ? invoiceLinkLine(data, url)
+      : `here is your ${kind}${from}: ${url}`;
+  const greeting =
+    kind === "invoice" && data
+      ? `Hi ${data.name ?? ""}, your invoice${from} is ready. ${linkLine}`
+      : `Hi ${data?.name ?? ""}, ${linkLine}`;
+  const textBody = `${greeting}\n\nReply STOP to opt out.`;
   // Emails carry who sent it, a postal address and how to stop (CAN-SPAM).
   const emailBody = [
-    `Hi ${data?.name ?? ""}, here is your ${kind}${from}: ${url}`,
+    greeting,
     "",
     [data?.senderName, data?.senderAddress].filter(Boolean).join("\n"),
     "To stop emails from us, reply “unsubscribe”.",
@@ -221,7 +236,9 @@ export function DocumentShare({
               <input
                 value={
                   emailSubject ||
-                  `${data.senderName || "Your shop"} — ${kind === "estimate" ? "estimate for approval" : "invoice"}`
+                  (kind === "estimate"
+                    ? `${data.senderName || "Your shop"} — estimate for approval`
+                    : invoiceSubject(data.senderName || "Your shop", data))
                 }
                 onChange={(e) => setEmailSubject(e.target.value)}
                 maxLength={160}
@@ -237,7 +254,7 @@ export function DocumentShare({
                 placeholder={
                   kind === "estimate"
                     ? "Please review and authorize the proposed work using the secure link below."
-                    : "Your invoice is ready. View it using the secure link below."
+                    : "Thank you for your business. Your invoice is ready."
                 }
               />
             </label>
@@ -285,13 +302,18 @@ export function DocumentShare({
                       id,
                       kind,
                       email: emailAddress.trim(),
+                      // Left blank, the server writes the invoice subject
+                      // with its number and balance due.
                       subject:
                         emailSubject.trim() ||
-                        `${data.senderName || "Your shop"} — ${kind === "estimate" ? "estimate for approval" : "invoice"}`,
+                        (kind === "estimate"
+                          ? `${data.senderName || "Your shop"} — estimate for approval`
+                          : undefined),
                       message:
-                        emailMessage.trim() || kind === "estimate"
+                        emailMessage.trim() ||
+                        (kind === "estimate"
                           ? "Please review and authorize the proposed work using the secure link below."
-                          : "Your invoice is ready. View it using the secure link below.",
+                          : "Thank you for your business. Your invoice is ready."),
                       documentIds:
                         kind === "estimate"
                           ? selected.map((doc) => doc.id)
