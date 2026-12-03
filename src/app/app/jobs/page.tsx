@@ -1320,9 +1320,6 @@ export default async function JobsPage({
                               ],
                             ] as const)
                           : []),
-                        ...(auto && flow?.latest
-                          ? ([["proposal", "Proposal history"]] as const)
-                          : []),
                         [
                           "files",
                           `Documents${data.cabinet.length ? ` (${data.cabinet.length})` : ""}`,

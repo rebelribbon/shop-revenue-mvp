@@ -6899,10 +6899,10 @@ main.customer-index-page {
   color: #fff;
 }
 .estimate-repair-actions .decision-approve[aria-pressed="true"]::before {
-  content: "✓ ";
+  content: "✓ " / "";
 }
 .estimate-repair-actions .decision-decline[aria-pressed="true"]::before {
-  content: "✕ ";
+  content: "✕ " / "";
 }
 .approve-all {
   border: 2px solid #16a34a;
