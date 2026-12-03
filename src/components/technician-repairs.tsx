@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { showNextStep } from "@/lib/next-step-scroll";
 import { useRouter } from "next/navigation";
 import type { RepairState } from "@/domain/technician-repairs";
 import { lineName, repairGroups } from "@/lib/repair-groups";
@@ -204,6 +205,7 @@ export function TechnicianRepairs({
               );
               if (result.ok) {
                 request.current = crypto.randomUUID();
+                showNextStep();
                 router.refresh();
               }
             } catch {
