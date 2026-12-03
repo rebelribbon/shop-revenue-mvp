@@ -314,7 +314,18 @@ export async function listTasks(tx: TenantTx, now = new Date()) {
   }
   // Show only the logged-in advisor's own estimate handoffs, not other
   // staff members' assigned notifications.
-  due.unshift(...handoffs.map((h) => handoffTask(h, f.today)));
+  // An RO already listed as "Finished, not billed" (with its title and
+  // amount) doesn't show again as a bare "invoice the customer" handoff.
+  const unbilled = new Set(
+    (management ? agenda.items : [])
+      .filter((w) => w.kind === "unbilled")
+      .map((w) => w.id.slice("bill-".length)),
+  );
+  due.unshift(
+    ...handoffs
+      .filter((h) => !(h.stage === "invoice_customer" && unbilled.has(h.jobId)))
+      .map((h) => handoffTask(h, f.today)),
+  );
   // Oldest first, money first within a day.
   due.sort(
     (a, b) =>

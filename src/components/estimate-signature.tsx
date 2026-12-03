@@ -102,8 +102,13 @@ export function EstimateSignature({
   const recommended = s.lines.filter((l) => l.recommended);
   const steps: Step[] =
     s.inspection || recommended.length || s.concerns
-      ? ["request", "inspection", "recommended", "sign"]
+      ? // A diagnosis-only visit has no checklist to show; skip that page
+        // unless the shop shared photos or video.
+        s.inspection?.checklistMode === "skip" && !s.photos?.length
+        ? ["request", "recommended", "sign"]
+        : ["request", "inspection", "recommended", "sign"]
       : [];
+  const number = (step: Step) => `${steps.indexOf(step) + 1}.`;
   const [stepIndex, setStepIndex] = useState(0);
   const titleFor = (step: Step) =>
     step !== "inspection"
@@ -437,7 +442,7 @@ export function EstimateSignature({
         )}
         {step === "request" && (
           <section aria-label="Your visit and diagnosis">
-            <h2>1. Why you came in</h2>
+            <h2>{number("request")} Why you came in</h2>
             {vehicle && <p className="muted">{vehicle}</p>}
             <h3>Your original concern</h3>
             <blockquote className="estimate-concerns">
@@ -466,7 +471,7 @@ export function EstimateSignature({
         )}
         {step === "inspection" && (
           <section aria-label="One-page inspection overview">
-            <h2>2. Your inspection at a glance</h2>
+            <h2>{number("inspection")} Your inspection at a glance</h2>
             {s.inspection?.checklistMode === "skip" && (
               <p className="notice">
                 The shop recorded a diagnosis only. The vehicle inspection
@@ -582,7 +587,7 @@ export function EstimateSignature({
         )}
         {step === "recommended" && (
           <section aria-label="Choose the work to authorize">
-            <h2>3. Choose the work you want done</h2>
+            <h2>{number("recommended")} Choose the work you want done</h2>
             <p>Approve or decline each repair.</p>
             {approveAll}
             {requested.length > 0 && (
@@ -600,8 +605,12 @@ export function EstimateSignature({
               )}
             </section>
             <p className="muted">
-              {s.lines.filter((line) => choices[line.id] !== undefined).length}{" "}
-              of {s.lines.length} priced line items decided.
+              {
+                repairGroups(s.lines).filter((group) =>
+                  group.lines.every((line) => choices[line.id] !== undefined),
+                ).length
+              }{" "}
+              of {repairGroups(s.lines).length} repairs decided.
             </p>
             {nav}
           </section>
@@ -609,7 +618,9 @@ export function EstimateSignature({
         {(!step || step === "sign") && (
           <>
             <h2>
-              {step ? "4. Review your decisions and sign" : "Authorize work"}
+              {step
+                ? `${number("sign")} Review your decisions and sign`
+                : "Authorize work"}
             </h2>
             {step ? (
               <>
