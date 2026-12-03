@@ -43,7 +43,7 @@ export function InvoiceIssuer({
         <Link
           className="btn primary"
           data-page-primary
-          href={`/app/invoices?invoiceId=${issuedId}`}
+          href={`/app/invoices?invoiceId=${issuedId}&tab=pay`}
         >
           Open invoice &amp; record payment
         </Link>

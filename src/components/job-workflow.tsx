@@ -410,7 +410,7 @@ export function JobWorkflow({
                 ? "In progress"
                 : "Not started"}
           </p>
-          <Link href={`/app/invoices?invoiceId=${i.id}`}>
+          <Link href={`/app/invoices?invoiceId=${i.id}&tab=pay`}>
             Payments and receipt
           </Link>
           {office && <DocumentShare id={i.id} kind="invoice" />}

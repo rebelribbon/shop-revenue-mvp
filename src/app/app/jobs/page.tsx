@@ -1476,7 +1476,7 @@ export default async function JobsPage({
                     workflowHref={`/app/jobs?job=${selected.id}#ro-workflow`}
                     paymentHref={
                       flow?.currentInvoice
-                        ? `/app/invoices?invoiceId=${flow.currentInvoice.id}`
+                        ? `/app/invoices?invoiceId=${flow.currentInvoice.id}&tab=pay`
                         : undefined
                     }
                     invoiceAction={

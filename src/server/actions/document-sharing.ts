@@ -15,6 +15,9 @@ import { recordActivity } from "@/domain/records";
 import { and, eq } from "drizzle-orm";
 import { estimateVersion, invoice } from "@/db/schema";
 import { documentDeliveryBase } from "@/lib/document-delivery-base";
+import { updateCustomerEmail } from "@/domain/customers";
+import { normalizeEmail } from "@/lib/normalize";
+import { getRequestMeta } from "@/server/request";
 export async function prepareDocumentShare(raw: unknown) {
   const input = z
     .object({ id: z.uuid(), kind: z.enum(["estimate", "invoice"]) })
@@ -188,6 +191,15 @@ export async function emailCustomerDocument(raw: unknown) {
               channel: "email",
             },
           });
+        // First email to a customer with none on file: keep the address so
+        // the next document is filled in for you.
+        if (row && !recipient.email)
+          await updateCustomerEmail(
+            tx,
+            await getRequestMeta(),
+            row.customerId,
+            normalizeEmail(parsed.data.email),
+          );
         // An emailed link counts as sent on the RO, like "I sent it".
         if (row)
           await recordActivity(tx, {

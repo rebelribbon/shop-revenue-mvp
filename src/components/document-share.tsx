@@ -213,6 +213,7 @@ export function DocumentShare({
               <button
                 type="button"
                 className={`btn send-big ${primary ? "primary" : "secondary"}`}
+                data-page-primary={primary ? true : undefined}
                 disabled={
                   sendingEmail ||
                   !ready ||
@@ -277,8 +278,8 @@ export function DocumentShare({
                 channel="text"
                 purpose={`Shared ${kind} link`}
                 sentSummary={sentSummary}
-                className={`btn send-big ${primary ? "primary" : "secondary"}`}
-                data-page-primary={primary ? true : undefined}
+                className={`btn send-big ${primary && !canEmail ? "primary" : "secondary"}`}
+                data-page-primary={primary && !canEmail ? true : undefined}
                 href={smsDraftHref(phoneNumber, textBody)}
               >
                 Text it
