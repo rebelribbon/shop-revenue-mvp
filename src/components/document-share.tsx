@@ -209,7 +209,7 @@ export function DocumentShare({
                 />
               </label>
             )}
-            {canEmail && emailAddress.trim() && (
+            {canEmail && (
               <button
                 type="button"
                 className={`btn send-big ${primary ? "primary" : "secondary"}`}
@@ -347,7 +347,7 @@ export function DocumentShare({
               </label>
             </details>
             <div className="money-actions">
-              {canEmail && emailAddress.trim() && (
+              {canEmail && (
                 <ContactLaunchLink
                   contact={contactTarget}
                   channel="email"
