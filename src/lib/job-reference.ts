@@ -14,4 +14,3 @@ export function jobReference(
   const short = id.replaceAll("-", "").slice(0, 6).toUpperCase();
   return `${prefix}-${short}`;
 }
-

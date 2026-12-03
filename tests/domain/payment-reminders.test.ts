@@ -47,7 +47,7 @@ describe("Payment reminders", () => {
       firstName: "A",
       sentCount: 0,
       lastSentAt: null,
-    payOnline: true,
+      payOnline: true,
     };
     expect(isDue(base, settings, "2026-11-09", TZ)).toBe(false);
     expect(isDue(base, settings, "2026-11-10", TZ)).toBe(true);
