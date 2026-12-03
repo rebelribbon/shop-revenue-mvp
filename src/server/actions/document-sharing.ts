@@ -146,7 +146,7 @@ export async function emailCustomerDocument(raw: unknown) {
         parsed.data.subject ||
         `${recipient.senderName || "Your shop"} — ${title}`,
       fromName: recipient.senderName,
-      text: `Hello ${recipient.name},\n\n${parsed.data.message || `${recipient.senderName || "Your shop"} has prepared your ${title}.`}\n\nReview and sign the documents here: ${url}\n\nIf you weren't expecting this, contact the shop directly.\n\n${recipient.senderAddress || ""}`,
+      text: `Hello ${recipient.name},\n\n${parsed.data.message || `${recipient.senderName || "Your shop"} has prepared your ${title}.`}\n\n${parsed.data.kind === "estimate" ? "Review and sign here" : "View your invoice here"}: ${url}\n\nIf you weren't expecting this, contact the shop directly.\n\n${recipient.senderAddress || ""}`,
     });
 
     // Best-effort activity record after provider acceptance. A logging failure

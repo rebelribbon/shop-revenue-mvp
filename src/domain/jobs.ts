@@ -364,6 +364,7 @@ export async function listJobs(
       id: jobRecord.id,
       title: jobRecord.title,
       data: jobRecord.data,
+      customerId: jobRecord.customerId,
       createdAt: jobRecord.costedAt,
     })
     .from(jobRecord)
@@ -390,14 +391,17 @@ export async function listJobs(
         query.trim()
           ? or(
               ilike(latest.title, pattern),
-              sql`exists(select 1 from ${customer} where ${customer.businessId}=${tx.businessId} and ${customer.id}::text=${latest.data}->>'customerId' and ${customer.displayName} ilike ${pattern})`,
+              // Find the matching customers once and join on the indexed
+              // id; comparing id::text to the JSON per RO scanned every
+              // customer for every RO (2.6 s at 3,000 ROs).
+              sql`${latest.customerId} in (select ${customer.id} from ${customer} where ${customer.businessId}=${tx.businessId} and ${customer.displayName} ilike ${pattern})`,
             )
           : undefined,
         assigneeUserId
           ? sql`exists(select 1 from ${jobAssignment} where ${jobAssignment.businessId}=${tx.businessId} and ${jobAssignment.jobId}=${latest.id} and ${jobAssignment.userId}=${assigneeUserId})`
           : undefined,
         staffScoped
-          ? sql`exists(select 1 from ${customer} where ${customer.businessId}=${tx.businessId} and ${customer.id}::text=${latest.data}->>'customerId')`
+          ? sql`exists(select 1 from ${customer} where ${customer.businessId}=${tx.businessId} and ${customer.id}=${latest.customerId})`
           : undefined,
       ),
     )

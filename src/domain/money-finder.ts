@@ -198,7 +198,9 @@ function candidates(
       'New customer, no job yet' AS reason,NULL::numeric AS amount_cents,c.created_at AS occurred_at,false AS renew_first,0::numeric AS lifetime
     FROM contacts c CROSS JOIN settings s
     WHERE ${rules.newLead.on} AND c.created_at BETWEEN s.as_of-interval '90 days' AND s.as_of-make_interval(days=>${rules.newLead.days}::int)
-      AND NOT EXISTS(SELECT 1 FROM app.activity a WHERE a.business_id=${tx.businessId} AND a.kind='job.costed' AND a.data->>'customerId'=c.id::text)
+      -- app.job has one row per RO with an indexed customer_id; matching the
+      -- activity log's JSON per customer scanned every event (10 s at 10,000 ROs).
+      AND NOT EXISTS(SELECT 1 FROM app.job j WHERE j.business_id=${tx.businessId} AND j.customer_id=c.id)
       AND NOT EXISTS(SELECT 1 FROM app.estimate_version e WHERE e.business_id=${tx.businessId} AND e.customer_id=c.id)
       AND NOT EXISTS(SELECT 1 FROM app.appointment a WHERE a.business_id=${tx.businessId} AND a.customer_id=c.id)
       AND NOT EXISTS(SELECT 1 FROM app.invoice i WHERE i.business_id=${tx.businessId} AND i.customer_id=c.id)
