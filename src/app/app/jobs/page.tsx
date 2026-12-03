@@ -829,9 +829,7 @@ export default async function JobsPage({
               ? "Edit RO"
               : "Edit job"
             : auto
-              ? process.env.AUTOMOTIVE_UNIFIED_DEFAULT === "false"
-                ? "New RO"
-                : "New job"
+              ? "New RO"
               : labels.newJob
           : isAutomotive(type)
             ? "Repair orders"

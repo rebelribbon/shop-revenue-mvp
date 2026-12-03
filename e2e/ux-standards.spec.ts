@@ -230,8 +230,8 @@ test("core pages stay within three homepage clicks and primary actions follow th
   ).toBeVisible();
   await expect(page.getByLabel("Job name", { exact: true })).toHaveCount(0);
   await page.getByLabel("Find a job", { exact: true }).focus();
-  await expect(page.locator("[data-ux-primary]")).toHaveText("New job");
-  await page.getByRole("link", { name: "New job", exact: true }).click();
+  await expect(page.locator("[data-ux-primary]")).toHaveText("New RO");
+  await page.getByRole("link", { name: "New RO", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/jobs\?new=1$/);
   // A new RO opens as the vehicle check-in.
   await expect(
