@@ -234,7 +234,11 @@ export function DocumentShare({
                 onChange={(e) => setEmailMessage(e.target.value)}
                 rows={3}
                 maxLength={1000}
-                placeholder={`Please review and ${kind === "estimate" ? "authorize the proposed work" : "review your invoice"} using the secure link below.`}
+                placeholder={
+                  kind === "estimate"
+                    ? "Please review and authorize the proposed work using the secure link below."
+                    : "Your invoice is ready. View it using the secure link below."
+                }
               />
             </label>
           </details>
@@ -285,8 +289,9 @@ export function DocumentShare({
                         emailSubject.trim() ||
                         `${data.senderName || "Your shop"} — ${kind === "estimate" ? "estimate for approval" : "invoice"}`,
                       message:
-                        emailMessage.trim() ||
-                        `Please review and ${kind === "estimate" ? "authorize the proposed work" : "review your invoice"} using the secure link below.`,
+                        emailMessage.trim() || kind === "estimate"
+                          ? "Please review and authorize the proposed work using the secure link below."
+                          : "Your invoice is ready. View it using the secure link below.",
                       documentIds:
                         kind === "estimate"
                           ? selected.map((doc) => doc.id)
