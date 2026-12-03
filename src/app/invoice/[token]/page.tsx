@@ -6,6 +6,7 @@ import { readPublicInvoice } from "@/domain/invoices";
 import { InvoiceDocument } from "@/components/invoice-document";
 import { effectiveDisplay } from "@/lib/invoice-display";
 import { PrintInvoice } from "@/components/invoice-controls";
+import { canPayOnline } from "@/lib/invoice-pay";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Invoice | Shop Revenue",
@@ -41,13 +42,7 @@ export default async function InvoicePage({
         payment={
           !i.voided &&
           i.paidCents < i.totalCents &&
-          (display.payOnline &&
-          i.onlinePaymentEnabled &&
-          Boolean(
-            process.env.STRIPE_SECRET_KEY &&
-            process.env.STRIPE_WEBHOOK_SECRET &&
-            process.env.PAYMENTS_BASE_URL,
-          ) ? (
+          (canPayOnline(i) ? (
             <>
               <StripeButton kind="pay" token={token} />
               <p className="muted">

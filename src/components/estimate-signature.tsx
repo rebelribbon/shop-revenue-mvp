@@ -164,6 +164,7 @@ export function EstimateSignature({
       )}
       <button
         type="button"
+        className="btn approve-all"
         disabled={pending}
         onClick={() =>
           setChoices(
@@ -291,9 +292,7 @@ export function EstimateSignature({
           <div className="estimate-repair-actions">
             <button
               type="button"
-              className={
-                sameChoice("approve") ? "btn primary" : "btn secondary"
-              }
+              className="btn decision-approve"
               aria-pressed={sameChoice("approve")}
               onClick={() => applyToRepair("approve")}
             >
@@ -301,9 +300,7 @@ export function EstimateSignature({
             </button>
             <button
               type="button"
-              className={
-                sameChoice("decline") ? "btn primary" : "btn secondary"
-              }
+              className="btn decision-decline"
               aria-pressed={sameChoice("decline")}
               onClick={() => applyToRepair("decline")}
             >

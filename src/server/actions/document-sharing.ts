@@ -1,5 +1,6 @@
 "use server";
 import { z } from "zod";
+import { invoiceLinkLine, invoiceSubject } from "@/lib/invoice-pay";
 import { getSessionState } from "../auth/session";
 import { assertSessionAssurance } from "../auth/assurance";
 import { withTenant } from "@/db/tenant";
@@ -144,9 +145,11 @@ export async function emailCustomerDocument(raw: unknown) {
       to: parsed.data.email,
       subject:
         parsed.data.subject ||
-        `${recipient.senderName || "Your shop"} — ${title}`,
+        (parsed.data.kind === "invoice"
+          ? invoiceSubject(recipient.senderName || "Your shop", recipient)
+          : `${recipient.senderName || "Your shop"} — ${title}`),
       fromName: recipient.senderName,
-      text: `Hello ${recipient.name},\n\n${parsed.data.message || `${recipient.senderName || "Your shop"} has prepared your ${title}.`}\n\n${parsed.data.kind === "estimate" ? "Review and sign here" : "View your invoice here"}: ${url}\n\nIf you weren't expecting this, contact the shop directly.\n\n${recipient.senderAddress || ""}`,
+      text: `Hello ${recipient.name},\n\n${parsed.data.message || `${recipient.senderName || "Your shop"} has prepared your ${title}.`}\n\n${parsed.data.kind === "estimate" ? `Review and sign here: ${url}` : invoiceLinkLine(recipient, url)}\n\nIf you weren't expecting this, contact the shop directly.\n\n${recipient.senderAddress || ""}`,
     });
 
     // Best-effort activity record after provider acceptance. A logging failure

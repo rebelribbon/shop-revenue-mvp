@@ -11,10 +11,15 @@ import {
 import type { ShareRecipient, PacketDocument } from "@/domain/document-sharing";
 import { ContactLaunchLink, useContactLog } from "./correspondence";
 import { smsDraftHref } from "@/lib/sms-draft";
+import { invoiceLinkLine, invoiceSubject } from "@/lib/invoice-pay";
 
 export type ShareData = ShareRecipient & {
   path: string;
   documents?: PacketDocument[];
+  // Invoices: whether the link offers online payment, and what's due.
+  payOnline?: boolean;
+  balanceCents?: number | null;
+  invoiceNumber?: number | null;
 };
 export function DocumentShare({
   id,
@@ -70,10 +75,20 @@ export function DocumentShare({
     : "";
   const from = data?.senderName ? ` from ${data.senderName}` : "";
   // Texts carry the opt-out line the FCC's standard keywords rely on.
-  const textBody = `Hi ${data?.name ?? ""}, here is your ${kind}${from}: ${url}\n\nReply STOP to opt out.`;
+  // An invoice text names the amount and, when the shop takes cards online,
+  // says the link is where to pay.
+  const linkLine =
+    kind === "invoice" && data
+      ? invoiceLinkLine(data, url)
+      : `here is your ${kind}${from}: ${url}`;
+  const greeting =
+    kind === "invoice" && data
+      ? `Hi ${data.name ?? ""}, your invoice${from} is ready. ${linkLine}`
+      : `Hi ${data?.name ?? ""}, ${linkLine}`;
+  const textBody = `${greeting}\n\nReply STOP to opt out.`;
   // Emails carry who sent it, a postal address and how to stop (CAN-SPAM).
   const emailBody = [
-    `Hi ${data?.name ?? ""}, here is your ${kind}${from}: ${url}`,
+    greeting,
     "",
     [data?.senderName, data?.senderAddress].filter(Boolean).join("\n"),
     "To stop emails from us, reply “unsubscribe”.",
@@ -146,41 +161,8 @@ export function DocumentShare({
           {busy ? "Opening…" : (label ?? `Send ${kind}`)}
         </button>
       ) : (
-        <section aria-label={`Send ${kind}`}>
-          <h4>
-            {kind === "invoice"
-              ? "Send the invoice to the customer"
-              : `Send ${kind} for customer review`}
-          </h4>
-          <p>
-            <strong>Recipient:</strong> {data.name}. Confirm the email or phone
-            below before sending. The {kind} is already saved in the job file
-            cabinet.
-          </p>
-          {!data.emailStoppedOn && (
-            <label>
-              Customer email address
-              <input
-                type="email"
-                value={emailAddress}
-                onChange={(e) => setEmailAddress(e.target.value)}
-                placeholder="customer@example.com"
-                autoComplete="email"
-              />
-            </label>
-          )}
-          {!data.textStoppedOn && (
-            <label>
-              Customer mobile number
-              <input
-                type="tel"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder="Customer mobile number"
-                autoComplete="tel"
-              />
-            </label>
-          )}
+        <section aria-label={`Send ${kind}`} className="send-panel">
+          <h4>Send to {data.name}</h4>
           {kind === "estimate" && selectedDocumentIds === undefined && (
             <section className="card" aria-label="Customer signing packet">
               <h4>Documents included in this request</h4>
@@ -214,64 +196,23 @@ export function DocumentShare({
               </p>
             </section>
           )}
-          <details className="docs-message-options">
-            <summary>Edit email subject or message</summary>
-            <label>
-              Email subject
-              <input
-                value={
-                  emailSubject ||
-                  `${data.senderName || "Your shop"} — ${kind === "estimate" ? "estimate for approval" : "invoice"}`
-                }
-                onChange={(e) => setEmailSubject(e.target.value)}
-                maxLength={160}
-              />
-            </label>
-            <label>
-              Message to customer
-              <textarea
-                value={emailMessage}
-                onChange={(e) => setEmailMessage(e.target.value)}
-                rows={3}
-                maxLength={1000}
-                placeholder={
-                  kind === "estimate"
-                    ? "Please review and authorize the proposed work using the secure link below."
-                    : "Your invoice is ready. View it using the secure link below."
-                }
-              />
-            </label>
-          </details>
-          <p className="muted">
-            Check the preview before sharing. Email is sent from Shop Revenue;
-            SMS opens your texting app for you to send manually.
-          </p>
-          <a
-            className="btn secondary"
-            href={previewPath}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Preview customer view
-          </a>
-          <div className="money-actions">
-            {canText && (
-              <ContactLaunchLink
-                contact={contactTarget}
-                channel="text"
-                purpose={`Shared ${kind} link`}
-                sentSummary={sentSummary}
-                className={`btn ${primary ? "primary" : "secondary"}`}
-                data-page-primary={primary ? true : undefined}
-                href={smsDraftHref(phoneNumber, textBody)}
-              >
-                Text to customer
-              </ContactLaunchLink>
+          <div className="send-row">
+            {!data.emailStoppedOn && (
+              <label>
+                Customer email address
+                <input
+                  type="email"
+                  value={emailAddress}
+                  onChange={(e) => setEmailAddress(e.target.value)}
+                  placeholder="customer@example.com"
+                  autoComplete="email"
+                />
+              </label>
             )}
             {canEmail && emailAddress.trim() && (
               <button
                 type="button"
-                className={`btn ${primary ? "primary" : "secondary"}`}
+                className={`btn send-big ${primary ? "primary" : "secondary"}`}
                 disabled={
                   sendingEmail ||
                   !ready ||
@@ -285,13 +226,18 @@ export function DocumentShare({
                       id,
                       kind,
                       email: emailAddress.trim(),
+                      // Left blank, the server writes the invoice subject
+                      // with its number and balance due.
                       subject:
                         emailSubject.trim() ||
-                        `${data.senderName || "Your shop"} — ${kind === "estimate" ? "estimate for approval" : "invoice"}`,
+                        (kind === "estimate"
+                          ? `${data.senderName || "Your shop"} — estimate for approval`
+                          : undefined),
                       message:
-                        emailMessage.trim() || kind === "estimate"
+                        emailMessage.trim() ||
+                        (kind === "estimate"
                           ? "Please review and authorize the proposed work using the secure link below."
-                          : "Your invoice is ready. View it using the secure link below.",
+                          : "Thank you for your business. Your invoice is ready."),
                       documentIds:
                         kind === "estimate"
                           ? selected.map((doc) => doc.id)
@@ -301,68 +247,52 @@ export function DocumentShare({
                     if (r.ok) router.refresh();
                   } catch {
                     setMessage(
-                      "Email could not be submitted. Use Open email app or Copy link instead.",
+                      "Email could not be sent. Try again, or use Other ways to send below.",
                     );
                   } finally {
                     setSendingEmail(false);
                   }
                 }}
               >
-                {sendingEmail ? "Submitting…" : "Send email now"}
+                {sendingEmail ? "Sending…" : "Email it"}
               </button>
             )}
-            {canEmail && emailAddress.trim() && (
+          </div>
+          <div className="send-row">
+            {!data.textStoppedOn && (
+              <label>
+                Customer mobile number
+                <input
+                  type="tel"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="Customer mobile number"
+                  autoComplete="tel"
+                />
+              </label>
+            )}
+            {canText && (
               <ContactLaunchLink
                 contact={contactTarget}
-                channel="email"
+                channel="text"
                 purpose={`Shared ${kind} link`}
                 sentSummary={sentSummary}
-                className={`btn ${primary && !canText ? "primary" : "secondary"}`}
-                data-page-primary={primary && !canText ? true : undefined}
-                href={`mailto:${encodeURIComponent(emailAddress.trim()).replace(/%40/gi, "@")}?subject=${encodeURIComponent(`Your ${kind}`)}&body=${encodeURIComponent(emailBody)}`}
+                className={`btn send-big ${primary ? "primary" : "secondary"}`}
+                data-page-primary={primary ? true : undefined}
+                href={smsDraftHref(phoneNumber, textBody)}
               >
-                Open email app instead
+                Text it
               </ContactLaunchLink>
             )}
-            {typeof navigator !== "undefined" &&
-              typeof navigator.share === "function" && (
-                <button
-                  type="button"
-                  className="btn secondary"
-                  onClick={async () => {
-                    try {
-                      await navigator.share({
-                        title: `Your ${kind}`,
-                        text: `Hi ${data.name}, here is your ${kind}.`,
-                        url,
-                      });
-                      if (contactTarget)
-                        logContact?.(
-                          {
-                            ...contactTarget,
-                            channel: "other",
-                            purpose: `Shared ${kind} link`,
-                          },
-                          true,
-                        );
-                    } catch (e) {
-                      if (!(e instanceof Error && e.name === "AbortError"))
-                        setMessage("Use Text, Email, or Copy link instead.");
-                    }
-                  }}
-                >
-                  Share from phone
-                </button>
-              )}
-            <a
-              className="btn secondary"
-              href={data.path}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open customer {kind}
-            </a>
           </div>
+          <a
+            className="send-preview-link"
+            href={data.path}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open customer {kind}
+          </a>
           {canText && data.quietHours && (
             <p className="banner" role="note">
               It’s before 8 AM or after 9 PM where your shop is. Several states
@@ -384,8 +314,90 @@ export function DocumentShare({
               Enter a recipient above, or copy the secure customer link below.
             </p>
           )}
-          <details>
-            <summary>Copy link instead</summary>
+          <details className="send-other-ways">
+            <summary>Other ways to send</summary>
+            <details className="docs-message-options">
+              <summary>Edit email subject or message</summary>
+              <label>
+                Email subject
+                <input
+                  value={
+                    emailSubject ||
+                    (kind === "estimate"
+                      ? `${data.senderName || "Your shop"} — estimate for approval`
+                      : invoiceSubject(data.senderName || "Your shop", data))
+                  }
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  maxLength={160}
+                />
+              </label>
+              <label>
+                Message to customer
+                <textarea
+                  value={emailMessage}
+                  onChange={(e) => setEmailMessage(e.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder={
+                    kind === "estimate"
+                      ? "Please review and authorize the proposed work using the secure link below."
+                      : "Thank you for your business. Your invoice is ready."
+                  }
+                />
+              </label>
+            </details>
+            <div className="money-actions">
+              {canEmail && emailAddress.trim() && (
+                <ContactLaunchLink
+                  contact={contactTarget}
+                  channel="email"
+                  purpose={`Shared ${kind} link`}
+                  sentSummary={sentSummary}
+                  className="btn secondary"
+                  href={`mailto:${encodeURIComponent(emailAddress.trim()).replace(/%40/gi, "@")}?subject=${encodeURIComponent(`Your ${kind}`)}&body=${encodeURIComponent(emailBody)}`}
+                >
+                  Open email app instead
+                </ContactLaunchLink>
+              )}
+              {typeof navigator !== "undefined" &&
+                typeof navigator.share === "function" && (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={async () => {
+                      try {
+                        await navigator.share({
+                          title: `Your ${kind}`,
+                          text: `Hi ${data.name}, here is your ${kind}.`,
+                          url,
+                        });
+                        if (contactTarget)
+                          logContact?.(
+                            {
+                              ...contactTarget,
+                              channel: "other",
+                              purpose: `Shared ${kind} link`,
+                            },
+                            true,
+                          );
+                      } catch (e) {
+                        if (!(e instanceof Error && e.name === "AbortError"))
+                          setMessage("Use Text, Email, or Copy link instead.");
+                      }
+                    }}
+                  >
+                    Share from phone
+                  </button>
+                )}
+              <a
+                className="btn secondary"
+                href={previewPath}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Preview customer view
+              </a>
+            </div>
             <label>
               Customer {kind} link
               <input

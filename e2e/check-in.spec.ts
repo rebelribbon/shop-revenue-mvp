@@ -54,6 +54,7 @@ test("advisor checks a vehicle in from one short screen", async ({
   await expect(page.getByRole("link", { name: "Build estimate" })).toHaveCount(
     0,
   );
+  await page.getByRole("link", { name: "Details", exact: true }).click();
   const checkIn = page.getByLabel("Check-in", { exact: true });
   await expect(checkIn).toContainText("84,250");
   await expect(checkIn).toContainText("Grinding noise when braking.");
