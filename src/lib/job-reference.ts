@@ -1,11 +1,17 @@
 /**
- * Immutable display reference for existing jobs while the application stores
- * jobs by UUID. The full UUID remains the authoritative unique identifier.
- * References are not sequential and must not be used as database keys.
+ * The number people use for a job: RO-1042 (automotive) or JOB-1042. Each
+ * shop's ROs count up from 1001. The UUID remains the real key. Old imported
+ * estimates that never became an RO have no number and fall back to a short
+ * code from their id.
  */
-export function jobReference(id: string, automotive = false): string {
-  // Six characters is enough to tell a shop's jobs apart and short enough to
-  // read over the phone.
+export function jobReference(
+  id: string,
+  automotive = false,
+  number?: number | null,
+): string {
+  const prefix = automotive ? "RO" : "JOB";
+  if (number) return `${prefix}-${number}`;
   const short = id.replaceAll("-", "").slice(0, 6).toUpperCase();
-  return `${automotive ? "RO" : "JOB"}-${short}`;
+  return `${prefix}-${short}`;
 }
+

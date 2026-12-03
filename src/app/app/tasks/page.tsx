@@ -20,6 +20,7 @@ import { getBusinessProfile } from "@/domain/business-profile";
 import { getJobFollowUp, listTasks, type TaskRow } from "@/domain/tasks";
 import { isAutomotive } from "@/lib/business-types";
 import { jobReference } from "@/lib/job-reference";
+import { jobNumbers } from "@/domain/jobs";
 import { contactTaskLabels, type TaskAction } from "@/lib/task-action";
 import { addLocalDays } from "@/lib/timezone";
 import { updateRecoveryAction } from "@/server/actions/money-finder";
@@ -57,7 +58,7 @@ export default async function TasksPage(props: {
   const canAdd = !readOnly && !technician;
   const jobId = p.add && canAdd ? p.jobId : undefined;
   const view = p.view === "later" ? "later" : "due";
-  const [data, customers, context, profile, management, advisors] =
+  const [data, customers, context, profile, management, advisors, numbers] =
     await withTenant(s.businessId, s.actor, (tx) =>
       Promise.all([
         listTasks(tx),
@@ -66,6 +67,7 @@ export default async function TasksPage(props: {
         jobId ? getBusinessProfile(tx) : null,
         canManageTeam(tx),
         listAdvisors(tx),
+        jobNumbers(tx, { ids: jobId ? [jobId] : [] }),
       ]),
     );
   if (jobId && !context) notFound();
@@ -104,6 +106,7 @@ export default async function TasksPage(props: {
             {jobReference(
               context.jobId,
               isAutomotive(profile?.businessType ?? "automotive"),
+              numbers.get(context.jobId),
             )}{" "}
             · {context.title}
           </p>

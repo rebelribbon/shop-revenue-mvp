@@ -1,5 +1,6 @@
 import {
   foreignKey,
+  integer,
   jsonb,
   text,
   timestamp,
@@ -23,6 +24,8 @@ export const jobRecord = app.table(
     // Set when the shop cancels the RO; history stays, lists skip it.
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    // Shop-wide RO number (1001, 1002, ...), set by the database on insert.
+    roNumber: integer("ro_number").notNull(),
   },
   (t) => [
     unique().on(t.businessId, t.id),

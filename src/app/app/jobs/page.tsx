@@ -978,8 +978,12 @@ export default async function JobsPage({
               <div className="profile-head">
                 <div>
                   <p className="muted">
-                    Customer-facing view · RO #
-                    {selected.id.replaceAll("-", "").slice(0, 6).toUpperCase()}
+                    Customer-facing view ·{" "}
+                    {jobReference(
+                      selected.id,
+                      isAutomotive(type),
+                      selected.roNumber,
+                    )}
                   </p>
                   <h2>{selected.title}</h2>
                   <p>
@@ -1239,10 +1243,18 @@ export default async function JobsPage({
                     {auto && <h1 className="record-eyebrow">Repair order</h1>}
                     <div className="identifier-with-copy">
                       <p className="customer-job-ref">
-                        {jobReference(selected.id, isAutomotive(type))}
+                        {jobReference(
+                          selected.id,
+                          isAutomotive(type),
+                          selected.roNumber,
+                        )}
                       </p>
                       <CopyTextButton
-                        value={jobReference(selected.id, isAutomotive(type))}
+                        value={jobReference(
+                          selected.id,
+                          isAutomotive(type),
+                          selected.roNumber,
+                        )}
                         label={`Copy ${auto ? "RO" : "job"} number`}
                       />
                     </div>
@@ -3096,7 +3108,11 @@ export default async function JobsPage({
                               <li key={j.id}>
                                 <WorkCard
                                   href={`/app/jobs?job=${j.id}`}
-                                  reference={jobReference(j.id, auto)}
+                                  reference={jobReference(
+                                    j.id,
+                                    auto,
+                                    j.roNumber,
+                                  )}
                                   title={`${input.repeat ? "↻ " : ""}${j.title}`}
                                   customer={customerName}
                                   detail={
