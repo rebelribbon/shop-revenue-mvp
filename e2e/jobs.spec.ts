@@ -120,11 +120,12 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
     })
     .click();
   await expect(
-    card.getByRole("link", { name: "Text to customer", exact: true }),
+    card.getByRole("link", { name: "Text it", exact: true }),
   ).toHaveAttribute(
     "href",
     new RegExp(`^sms:\\${mobile}[?&]body=.*%2Fpacket%3F`),
   );
+  await card.getByText("Other ways to send", { exact: true }).click();
   await expect(
     card.getByRole("link", { name: "Open email app instead", exact: true }),
   ).toHaveAttribute(
@@ -293,7 +294,9 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
     .click();
   await expect(page).toHaveURL(/\/app\/invoices\?invoiceId=/);
   const invoiceUrl = page.url();
-  // One-tap payment reminder by email; the outcome is recorded either way.
+  // One-tap payment reminder by email, on the invoice's Send tab; the
+  // outcome is recorded either way.
+  await page.getByRole("link", { name: "Send", exact: true }).click();
   await page
     .getByRole("button", { name: "Email a payment reminder", exact: true })
     .click();
@@ -388,6 +391,7 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
   await expect(workCard).toContainText("Balance due");
   await expect(workCard).toContainText("$150.00");
   await page.goto(invoiceUrl);
+  await invoice.getByRole("link", { name: "History", exact: true }).click();
   await invoice.getByText("Correct this entry", { exact: true }).click();
   await invoice
     .getByLabel("Correction reason", { exact: true })

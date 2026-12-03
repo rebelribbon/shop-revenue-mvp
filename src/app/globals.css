@@ -6868,3 +6868,108 @@ main.customer-index-page {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* Customer approve/decline: green and red at a glance; the chosen one fills
+   in solid with a check or cross so the decision is obvious. White on
+   #15803d and #b91c1c both clear 4.5:1. */
+.estimate-repair-actions .decision-approve,
+.estimate-repair-actions .decision-decline {
+  border: 2px solid;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  transition: background 80ms, color 80ms;
+}
+.estimate-repair-actions .decision-approve {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.12);
+}
+.estimate-repair-actions .decision-decline {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.1);
+}
+.estimate-repair-actions .decision-approve[aria-pressed="true"] {
+  background: #15803d;
+  border-color: #15803d;
+  color: #fff;
+}
+.estimate-repair-actions .decision-decline[aria-pressed="true"] {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+.estimate-repair-actions .decision-approve[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+.estimate-repair-actions .decision-decline[aria-pressed="true"]::before {
+  content: "✕ ";
+}
+.approve-all {
+  border: 2px solid #16a34a;
+  background: rgba(22, 163, 74, 0.12);
+  color: inherit;
+  font-weight: 700;
+}
+
+/* Send panel: one row per channel (address + big button), everything else
+   tucked under "Other ways to send". */
+.send-panel h4 {
+  margin-block: 0 8px;
+}
+.send-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin-block: 8px;
+}
+.send-row label {
+  margin: 0;
+}
+.send-row .send-big {
+  min-height: 48px;
+  min-width: 128px;
+}
+.send-preview-link {
+  display: inline-block;
+  margin-block: 8px;
+}
+.send-other-ways {
+  margin-top: 16px;
+}
+@media (max-width: 480px) {
+  .send-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Invoice: status at a glance, compact list rows, tabbed detail. */
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 14px;
+  border: 1px solid currentColor;
+}
+.status-pill.is-paid {
+  color: #166534;
+  background: #dcfce7;
+}
+.status-pill.is-due {
+  color: #92400e;
+  background: #fef3c7;
+}
+.status-pill.is-void {
+  color: #374151;
+  background: #f3f4f6;
+}
+.invoice-row h2 {
+  font-size: 18px;
+  margin-block: 0 4px;
+}
+.invoice-row p {
+  margin-block: 4px;
+}
+.invoice-tabs {
+  margin-block: 16px;
+}

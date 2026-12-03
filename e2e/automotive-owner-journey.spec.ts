@@ -139,9 +139,7 @@ test("owner uses native controls from appointment through explicit customer deci
     page.getByRole("link", { name: "Open customer estimate", exact: true }),
   ).toBeVisible();
   const emailSince = Date.now();
-  await page
-    .getByRole("button", { name: "Send email now", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Email it", exact: true }).click();
   await expect(
     page.getByText(
       `Submitted to ${email}. Delivery/opening is not yet confirmed.`,

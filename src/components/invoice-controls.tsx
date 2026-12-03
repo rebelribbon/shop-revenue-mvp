@@ -181,14 +181,20 @@ function ShareLink({ path }: { path: string }) {
     </p>
   );
 }
-export function InvoiceLink({ id }: { id: string }) {
+export function InvoiceLink({
+  id,
+  linkOptionsOnly = false,
+}: {
+  id: string;
+  linkOptionsOnly?: boolean;
+}) {
   const ready = useActionHydration();
   const [path, setPath] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   return (
     <div data-ux-ready={ready}>
-      <DocumentShare id={id} kind="invoice" />
+      {!linkOptionsOnly && <DocumentShare id={id} kind="invoice" />}
       <details>
         <summary>Older link options</summary>
         <button
@@ -230,6 +236,10 @@ export function InvoiceLink({ id }: { id: string }) {
       </details>
     </div>
   );
+}
+/** Just the "replace older link" control, for the invoice's More tab. */
+export function InvoiceLinkOptions({ id }: { id: string }) {
+  return <InvoiceLink id={id} linkOptionsOnly />;
 }
 export function InvoicePaymentForm({
   id,
