@@ -67,7 +67,16 @@ export function CustomerPicker({
         id={`${id}-search`}
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          const q = e.target.value;
+          setQuery(q);
+          // One customer matches: pick them, so there's no second step.
+          const hits = all.filter((c) =>
+            c.name.toLowerCase().includes(q.trim().toLowerCase()),
+          );
+          if (q.trim().length >= 2 && hits.length === 1 && hits[0].id !== value)
+            onChange(hits[0].id);
+        }}
         placeholder="Type a name…"
       />
       <label htmlFor={id}>Customer</label>

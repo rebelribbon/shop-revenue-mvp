@@ -1,4 +1,5 @@
 import "server-only";
+import { titleCase } from "@/lib/title-case";
 import { AppError } from "@/lib/errors";
 
 export type VinDecode = {
@@ -50,7 +51,7 @@ export async function decodeVin(vinInput: string): Promise<VinDecode> {
   const parsedYear = Number(r.ModelYear);
   return {
     year: Number.isInteger(parsedYear) && parsedYear > 1800 ? parsedYear : null,
-    make: r.Make || null,
+    make: titleCase(r.Make) || null,
     model: r.Model || null,
     trim: r.Trim || r.Series || null,
   };

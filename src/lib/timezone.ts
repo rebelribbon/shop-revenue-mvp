@@ -101,3 +101,16 @@ export function formatDateOnly(key: string) {
         day: "numeric",
       });
 }
+
+/**
+ * Default start for a new appointment on `day`: 9:00 AM, except that today it
+ * is the next whole hour (never a time that has already passed), and after
+ * 4 PM today it moves to 9:00 AM tomorrow.
+ */
+export function defaultVisitStart(day: string, now: Date, timeZone: string) {
+  const today = localDateKey(now, timeZone);
+  if (day > today) return `${day}T09:00`;
+  const hour = Number(localTimeKey(now, timeZone).slice(0, 2)) + 1;
+  if (day < today || hour > 16) return `${addLocalDays(today, 1)}T09:00`;
+  return `${today}T${String(Math.max(hour, 9)).padStart(2, "0")}:00`;
+}

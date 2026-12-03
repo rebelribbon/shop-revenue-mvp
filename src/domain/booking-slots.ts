@@ -5,6 +5,7 @@ import { AppError, notFound } from "@/lib/errors";
 import { localDateKey, localDateTimeToUtc, localTimeKey } from "@/lib/timezone";
 import { assertOwner } from "./membership";
 import { audit, type RequestMeta } from "./records";
+import { prepareAppointmentEmail } from "./appointment-emails";
 import { createAppointment } from "./appointments";
 
 export type BookingSlot = {
@@ -179,10 +180,16 @@ export async function decideBookingReservation(
     targetId: id,
     after: { decision, appointmentId },
   });
+  const confirmation = appointmentId
+    ? await prepareAppointmentEmail(tx, appointmentId, "booked")
+    : null;
   return {
+    confirmation,
     message:
       decision === "confirm"
-        ? "Added to Appointments. Contact the customer to confirm the visit."
+        ? confirmation
+          ? "Added to Appointments. The customer will be emailed a confirmation."
+          : "Added to Appointments. Contact the customer to confirm the visit."
         : "Request declined. Contact the customer to arrange another time.",
   };
 }

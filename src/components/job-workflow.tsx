@@ -240,7 +240,7 @@ export function JobWorkflow({
       {flow.changedSinceEstimate && i && (
         <p className="notice">
           This job was changed after the invoice was made. The invoice still
-          shows the approved work. Start a new job for extra work.
+          shows the approved work. Add extra work as a supplement.
         </p>
       )}
       {flow.processing && (

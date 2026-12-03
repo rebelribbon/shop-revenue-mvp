@@ -5,7 +5,7 @@ import { withTenant } from "@/db/tenant";
 import {
   getShopSubscription,
   refreshShopSubscription,
-  subscriptionPriceLabel,
+  getSubscriptionPricing,
 } from "@/domain/billing";
 import { billingAccess, daysUntil, TRIAL_DAYS } from "@/lib/billing";
 import { logger } from "@/lib/logger";
@@ -52,9 +52,10 @@ export default async function BillingSettings({
       };
     },
   );
-  const price = await subscriptionPriceLabel(
+  const pricing = await getSubscriptionPricing(
     row?.stripeSubscriptionId ?? undefined,
   );
+  const price = pricing.recurringLabel;
   const canAct = s.actor.type === "user" && s.role === "owner";
   const trialEnd = new Date(now.getTime() + TRIAL_DAYS * 86400000);
   return (
@@ -131,7 +132,9 @@ export default async function BillingSettings({
                 {daysUntil(access.trialEndsAt, now)} days).{" "}
                 {access.cancelAt
                   ? "You canceled, so you won’t be charged."
-                  : `Your card will be charged${price ? ` ${price}` : ""} then.`}
+                  : pricing.freeForever
+                    ? "Your plan is 100% off, so you won’t be charged."
+                    : `Your card will be charged${price ? ` ${price}` : ""} then.`}
               </p>
             )}
             {!access.trialEndsAt && access.cancelAt && (

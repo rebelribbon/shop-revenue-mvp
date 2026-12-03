@@ -13,7 +13,7 @@ import {
 } from "@/domain/appointments";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { calendarDate } from "@/domain/owner-money";
-import { addLocalDays, localDateKey } from "@/lib/timezone";
+import { addLocalDays, defaultVisitStart, localDateKey } from "@/lib/timezone";
 import { isAutomotive } from "@/lib/business-types";
 import { VisitEditor } from "@/components/visit-editor";
 import { ActionForm } from "@/components/action-form";
@@ -85,6 +85,11 @@ export default async function VisitsPage({
               vehicleId: p.vehicleId,
               serviceAssetId: p.serviceAssetId,
               day: data.anchor,
+              startsAt: defaultVisitStart(
+                data.anchor,
+                new Date(),
+                data.visits.timezone,
+              ),
             }}
             source={{
               sourceRecoveryItemId: p.sourceRecoveryItemId,
@@ -111,7 +116,14 @@ export default async function VisitsPage({
                       data.today && visit.status === "scheduled",
                 ).length
               }{" "}
-              appointments remaining today
+              {data.visits.rows.filter(
+                (visit) =>
+                  localDateKey(visit.startsAt, data.visits.timezone) ===
+                    data.today && visit.status === "scheduled",
+              ).length === 1
+                ? "appointment"
+                : "appointments"}{" "}
+              remaining today
             </h2>
             <p className="muted">
               Open a day to see customers, start the RO, or mark a visit
@@ -238,7 +250,11 @@ export default async function VisitsPage({
                             <Link
                               href={`/app/jobs?${new URLSearchParams({ sourceAppointmentId: a.id, customerId: a.customerId, ...(a.vehicleId ? { vehicleId: a.vehicleId } : {}), ...(a.serviceAssetId ? { serviceAssetId: a.serviceAssetId } : {}) })}`}
                             >
-                              Start job from visit
+                              {isAutomotive(
+                                data.profile?.businessType ?? "automotive",
+                              )
+                                ? "Start RO from visit"
+                                : "Start job from visit"}
                             </Link>
                           )}
                       </div>

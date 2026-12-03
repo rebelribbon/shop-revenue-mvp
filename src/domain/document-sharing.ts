@@ -11,6 +11,8 @@ import {
 import type { TenantTx } from "@/db/tenant";
 import { openShareToken } from "@/lib/share-token";
 import { hashToken } from "@/lib/tokens";
+import { titleCase } from "@/lib/title-case";
+import { formatPhone } from "@/lib/phone-format";
 import { AppError, notFound } from "@/lib/errors";
 export async function getDocumentShare(
   tx: TenantTx,
@@ -78,8 +80,24 @@ export async function getDocumentShare(
       ? Math.max(0, invoiceView.totalCents - invoiceView.paidCents)
       : null,
     invoiceNumber: invoiceView?.number ?? null,
+    // "2003 Honda Accord" for the email subject, so each estimate is its own
+    // conversation in the customer's inbox.
+    vehicleLabel: await jobVehicleLabel(tx, row.quoteId),
     ...(await shareRecipient(tx, row.customerId)),
   };
+}
+
+async function jobVehicleLabel(tx: TenantTx, jobId: string) {
+  const r = await tx.execute(
+    sql`select v.year, v.make, v.model from app.job j
+      join app.vehicle v on v.business_id = j.business_id and v.id = j.vehicle_id
+      where j.business_id = ${tx.businessId} and j.id = ${jobId}::uuid`,
+  );
+  const v = r.rows[0] as
+    | { year: number | null; make: string | null; model: string | null }
+    | undefined;
+  if (!v) return null;
+  return [v.year, titleCase(v.make), v.model].filter(Boolean).join(" ") || null;
 }
 
 // Texting hours many states allow for business texts (e.g. Florida 8am-9pm).
@@ -103,6 +121,7 @@ export async function shareRecipient(tx: TenantTx, customerId: string) {
   const [person] = await tx
     .select({
       name: customer.displayName,
+      firstName: customer.firstName,
       phone: customer.phoneE164,
       email: customer.email,
       textOptedOutAt: customer.textOptedOutAt,
@@ -117,6 +136,7 @@ export async function shareRecipient(tx: TenantTx, customerId: string) {
     .select({
       legalName: business.legalName,
       dba: business.dba,
+      phone: business.phoneE164,
       line1: business.addressLine1,
       city: business.city,
       region: business.region,
@@ -133,6 +153,8 @@ export async function shareRecipient(tx: TenantTx, customerId: string) {
   return {
     customerId,
     name: person.name,
+    firstName: person.firstName,
+    senderPhone: b?.phone ? formatPhone(b.phone) : "",
     phone: person.phone,
     email: person.email,
     textStoppedOn: person.textOptedOutAt?.toISOString() ?? null,

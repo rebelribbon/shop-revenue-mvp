@@ -26,6 +26,7 @@ export function VisitEditor({
     vehicleId?: string;
     serviceAssetId?: string;
     day: string;
+    startsAt?: string;
   };
   source: { sourceRecoveryItemId?: string; sourceContactActivityId?: string };
 }) {
@@ -124,7 +125,7 @@ export function VisitEditor({
           id="startsAt"
           name="startsAt"
           type="datetime-local"
-          defaultValue={`${initial.day}T09:00`}
+          defaultValue={initial.startsAt ?? `${initial.day}T09:00`}
           required
         />
         <label htmlFor="reason">Reason</label>

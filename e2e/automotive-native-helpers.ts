@@ -30,7 +30,7 @@ export async function createNativeRo(
     .getByLabel("Inspection checklist", { exact: true })
     .selectOption(mode);
   await page
-    .getByRole("button", { name: "Create job & assign work", exact: true })
+    .getByRole("button", { name: "Create RO & assign work", exact: true })
     .click();
   await expect(page).toHaveURL(/\/app\/jobs\?job=[0-9a-f-]+$/);
   return {

@@ -353,7 +353,7 @@ export function InspectionForm({
             id={`inspection-bay-${jobId}`}
             required
             maxLength={120}
-            placeholder={automotive ? "Bay 2" : "Work area"}
+            placeholder={automotive ? "e.g. Bay 2" : "e.g. Back yard"}
             value={assessment.bay}
             onChange={(e) =>
               setAssessment((a) => ({ ...a, bay: e.target.value }))
@@ -670,11 +670,9 @@ export function InspectionForm({
               <button
                 className="btn primary"
                 type="button"
-                disabled={
-                  !ready ||
-                  pending ||
-                  (pickup ? !pickupComplete : !sectionReady)
-                }
+                // Stays clickable: a click on an unfinished step says what is
+                // missing instead of a grey button that silently does nothing.
+                disabled={!ready || pending}
                 onClick={() => void next()}
               >
                 {pickup

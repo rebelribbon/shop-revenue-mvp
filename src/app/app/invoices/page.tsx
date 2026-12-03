@@ -336,7 +336,8 @@ export default async function InvoicesPage({
                   ) : (
                     <p>This invoice is void.</p>
                   )}
-                  {!i.voidedAt && i.balanceCents > 0 && (
+                  {/* A reminder only makes sense once the invoice has gone out. */}
+                  {!i.voidedAt && i.balanceCents > 0 && data.sent && (
                     <section
                       className="reminder-box"
                       aria-label="Payment reminders"
