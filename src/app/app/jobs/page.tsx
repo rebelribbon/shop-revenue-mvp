@@ -1096,6 +1096,7 @@ export default async function JobsPage({
                         "estimate",
                         "files",
                         "history",
+                        "details",
                       ].includes(requestedTab ?? "")
                     ? requestedTab!
                     : "work";
@@ -1298,30 +1299,77 @@ export default async function JobsPage({
                     </span>
                   )}
                 </header>
-                {(input.concerns || input.mileageIn != null) && (
-                  <details
-                    className="ro-check-in ro-check-in-collapsible"
-                    aria-label="Check-in"
-                    open={saved === "checkin"}
-                  >
-                    <summary>
-                      Check-in details
-                      {input.mileageIn != null
-                        ? ` · ${input.mileageIn.toLocaleString("en-US")} mi`
-                        : ""}
-                    </summary>
-                    {input.mileageIn != null && (
-                      <p>
-                        <strong>Miles in:</strong>{" "}
-                        {input.mileageIn.toLocaleString("en-US")}
-                      </p>
+                <nav className="section-tabs" aria-label="RO records">
+                  {(awaitingInspection
+                    ? ([
+                        ["work", "Next step"],
+                        ["history", "History"],
+                        ["details", "Details"],
+                      ] as const)
+                    : ([
+                        ["work", "Overview"],
+                        [
+                          "inspection",
+                          `Inspection${data.inspection?.counts.fix ? ` (${data.inspection.counts.fix})` : ""}`,
+                        ],
+                        ...(!auto
+                          ? ([
+                              [
+                                "photos",
+                                `Photos${data.jobMedia.length ? ` (${data.jobMedia.length})` : ""}`,
+                              ],
+                            ] as const)
+                          : []),
+                        ...(auto && flow?.latest
+                          ? ([["proposal", "Proposal history"]] as const)
+                          : []),
+                        [
+                          "files",
+                          `Documents${data.cabinet.length ? ` (${data.cabinet.length})` : ""}`,
+                        ],
+                        ["history", "History"],
+                        ["details", "Details"],
+                      ] as const)
+                  ).map(([key, label]) => (
+                    <Link
+                      key={key}
+                      href={`/app/jobs?job=${selected.id}${key === "work" ? "" : `&tab=${key}`}`}
+                      aria-current={tab === key ? "page" : undefined}
+                    >
+                      {label}
+                    </Link>
+                  ))}
+                </nav>
+                {/* Details (automotive): check-in, time clock and hold. Kept off
+                    Overview so the next step is all you see there. */}
+                {(!inspectionFirst || tab === "details") && (
+                  <>
+                    {(input.concerns || input.mileageIn != null) && (
+                      <details
+                        className="ro-check-in ro-check-in-collapsible"
+                        aria-label="Check-in"
+                        open={saved === "checkin"}
+                      >
+                        <summary>
+                          Check-in details
+                          {input.mileageIn != null
+                            ? ` · ${input.mileageIn.toLocaleString("en-US")} mi`
+                            : ""}
+                        </summary>
+                        {input.mileageIn != null && (
+                          <p>
+                            <strong>Miles in:</strong>{" "}
+                            {input.mileageIn.toLocaleString("en-US")}
+                          </p>
+                        )}
+                        {input.concerns && (
+                          <p>
+                            <strong>Customer concerns:</strong> {input.concerns}
+                          </p>
+                        )}
+                      </details>
                     )}
-                    {input.concerns && (
-                      <p>
-                        <strong>Customer concerns:</strong> {input.concerns}
-                      </p>
-                    )}
-                  </details>
+                  </>
                 )}
                 <details
                   className="ro-team-assignment"
@@ -1389,7 +1437,30 @@ export default async function JobsPage({
                     {advisorAssignment}
                   </div>
                 </details>
-                {inspectionFirst && (
+                {!data.released &&
+                  (inspectionFirst ? tab === "details" : tab === "work") && (
+                    <>
+                      <JobClock
+                        timeZone={data.profile.timezone}
+                        jobId={selected.id}
+                        running={
+                          data.clock
+                            ? {
+                                jobId: data.clock.jobId,
+                                startedAt: data.clock.startedAt.toISOString(),
+                              }
+                            : null
+                        }
+                      />
+                      <JobHold
+                        asOf={new Date().toISOString()}
+                        jobId={selected.id}
+                        initial={data.holds.get(selected.id)}
+                        readOnly={s.actor.type === "support"}
+                      />
+                    </>
+                  )}
+                {inspectionFirst && tab === "work" && (
                   <RoStageSummary
                     inspectionComplete={!!data.inspection?.complete}
                     hasEstimate={!!flow?.latest}
@@ -1498,29 +1569,8 @@ export default async function JobsPage({
                     }
                   />
                 )}
-                {!data.released && (
-                  <>
-                    <JobClock
-                      timeZone={data.profile.timezone}
-                      jobId={selected.id}
-                      running={
-                        data.clock
-                          ? {
-                              jobId: data.clock.jobId,
-                              startedAt: data.clock.startedAt.toISOString(),
-                            }
-                          : null
-                      }
-                    />
-                    <JobHold
-                      asOf={new Date().toISOString()}
-                      jobId={selected.id}
-                      initial={data.holds.get(selected.id)}
-                      readOnly={s.actor.type === "support"}
-                    />
-                  </>
-                )}
-                {auto &&
+                {tab === "work" &&
+                  auto &&
                   flow?.latest?.authorization &&
                   flow.declined.length > 0 &&
                   ["ready", "declined"].includes(flow.stage) &&
@@ -1986,45 +2036,6 @@ export default async function JobsPage({
                     </Link>
                   </section>
                 )}
-                <nav className="section-tabs" aria-label="RO records">
-                  {(awaitingInspection
-                    ? ([
-                        ["work", "Next step"],
-                        ["history", "History"],
-                      ] as const)
-                    : ([
-                        ["work", "Overview"],
-                        [
-                          "inspection",
-                          `Inspection${data.inspection?.counts.fix ? ` (${data.inspection.counts.fix})` : ""}`,
-                        ],
-                        ...(!auto
-                          ? ([
-                              [
-                                "photos",
-                                `Photos${data.jobMedia.length ? ` (${data.jobMedia.length})` : ""}`,
-                              ],
-                            ] as const)
-                          : []),
-                        ...(auto && flow?.latest
-                          ? ([["proposal", "Proposal history"]] as const)
-                          : []),
-                        [
-                          "files",
-                          `Documents${data.cabinet.length ? ` (${data.cabinet.length})` : ""}`,
-                        ],
-                        ["history", "History"],
-                      ] as const)
-                  ).map(([key, label]) => (
-                    <Link
-                      key={key}
-                      href={`/app/jobs?job=${selected.id}${key === "work" ? "" : `&tab=${key}`}`}
-                      aria-current={tab === key ? "page" : undefined}
-                    >
-                      {label}
-                    </Link>
-                  ))}
-                </nav>
                 {tab === "work" && (
                   <>
                     {auto &&

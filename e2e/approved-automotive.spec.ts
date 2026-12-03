@@ -341,6 +341,8 @@ test("the job clock survives reload and holds show the saved reason and age", as
 }) => {
   await signInAutomotive(page);
   const ro = await createNativeRo(page);
+  // The clock and hold live on the RO's Details tab.
+  await page.getByRole("link", { name: "Details", exact: true }).click();
   await page
     .getByRole("button", { name: "Start job clock", exact: true })
     .click();
