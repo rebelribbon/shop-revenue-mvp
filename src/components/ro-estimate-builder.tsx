@@ -99,9 +99,11 @@ function newRepair(
 const sourceLabel = (labor: Labor) =>
   labor.fromInspection || labor.recommendationSource === "inspection"
     ? "Recommended from inspection"
-    : labor.recommendationSource || labor.recommendationId
+    : labor.recommendationSource
       ? "Recommended by the shop"
-      : "Customer’s request";
+      : labor.recommendationId
+        ? "Declined on an earlier visit"
+        : "Customer’s request";
 
 export function RoEstimateBuilder({
   initial,
@@ -112,12 +114,22 @@ export function RoEstimateBuilder({
   commonJobs = [],
   requote = false,
   declined = [],
+  earlierDeclined = [],
 }: {
   initial: JobInput;
   // Opened to offer declined work at a new price.
   requote?: boolean;
   // Names of repairs the customer declined on the signed estimate.
   declined?: string[];
+  // Work declined on an earlier RO for this vehicle, ready to add back.
+  earlierDeclined?: {
+    id: string;
+    name: string;
+    declinedAt: string;
+    totalCents: number;
+    labor: Labor;
+    parts: Part[];
+  }[];
   // Saved jobs the advisor can add as recommendations.
   commonJobs?: { id: string; name: string; parts: Part[]; labor: Labor[] }[];
   markup?: MarkupTier[];
@@ -219,6 +231,45 @@ export function RoEstimateBuilder({
       }));
       return [...current, ...added];
     });
+    setMessage("");
+  }
+  // Brings back work declined on an earlier visit with its old prices, so
+  // the advisor can lower them. Each line keeps its declined-work link, which
+  // is how Money Finder knows the work was quoted again and won back.
+  const inBuilder = new Set(
+    repairs.flatMap((r) =>
+      [
+        r.labor.recommendationId,
+        ...r.parts.map((p) => p.recommendationId),
+      ].filter(Boolean),
+    ),
+  );
+  const offerable = earlierDeclined.filter(
+    (d) =>
+      ![
+        d.labor.recommendationId,
+        ...d.parts.map((p) => p.recommendationId),
+      ].some((id) => id && inBuilder.has(id)),
+  );
+  function addDeclined(d: (typeof earlierDeclined)[number]) {
+    setRepairs((current) => [
+      ...current,
+      {
+        id: "declined-" + d.id,
+        name: d.name.slice(0, 130),
+        labor: {
+          ...d.labor,
+          description: "",
+          sellRateCents: d.labor.sellRateCents || fallbackRate(current),
+          costRateCents:
+            d.labor.costRateCents ?? (fallbackCost(current) || null),
+        },
+        parts: d.parts.map((p) => ({
+          ...p,
+          description: p.description.slice(0, 65),
+        })),
+      },
+    ]);
     setMessage("");
   }
   // Price follows cost through the shop's markup tiers until the advisor
@@ -622,6 +673,40 @@ export function RoEstimateBuilder({
         </section>
       ))}
 
+      {offerable.length > 0 && (
+        <section
+          className="card ro-earlier-declined"
+          aria-label="Declined on an earlier visit"
+        >
+          <h3>Declined on an earlier visit</h3>
+          <p className="muted">
+            Add it back at the old price, then lower the price if that’s what it
+            takes to win the job.
+          </p>
+          <ul>
+            {offerable.map((d) => (
+              <li key={d.id}>
+                <span>
+                  <strong>{d.name}</strong> · {dollars(d.totalCents)} · declined{" "}
+                  {new Date(d.declinedAt).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </span>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  disabled={!ready || pending}
+                  onClick={() => addDeclined(d)}
+                >
+                  Add back
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="ro-estimate-repair-nav">
         <button
           type="button"

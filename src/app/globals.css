@@ -6849,3 +6849,18 @@ main.customer-index-page {
   padding: 8px 0;
   margin: 8px 0 16px;
 }
+
+.ro-earlier-declined ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ro-earlier-declined li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
