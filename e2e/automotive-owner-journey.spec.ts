@@ -186,8 +186,9 @@ test("owner uses native controls from appointment through explicit customer deci
       await next.click();
     }
     await expect(
+      // Diagnosis-only visits skip the empty inspection page: 3 steps.
       portal.getByRole("heading", {
-        name: "4. Review your decisions and sign",
+        name: "3. Review your decisions and sign",
         exact: true,
       }),
     ).toBeVisible();

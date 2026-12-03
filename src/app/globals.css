@@ -2742,7 +2742,11 @@ a.card.create-tile:hover {
 }
 .inspection-readings {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
+}
+.inspection-readings > p {
+  grid-column: 1 / -1;
 }
 .inspection-readings label {
   display: grid;
