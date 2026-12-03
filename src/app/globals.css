@@ -6946,7 +6946,7 @@ main.customer-index-page {
 /* Invoice: status at a glance, compact list rows, tabbed detail. */
 .status-pill {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 0 8px;
   border-radius: 999px;
   font-size: 14px;
   border: 1px solid currentColor;
@@ -6965,10 +6965,10 @@ main.customer-index-page {
 }
 .invoice-row h2 {
   font-size: 18px;
-  margin-block: 0 4px;
+  margin-block: 0 8px;
 }
 .invoice-row p {
-  margin-block: 4px;
+  margin-block: 0 8px;
 }
 .invoice-tabs {
   margin-block: 16px;
