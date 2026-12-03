@@ -21,6 +21,7 @@ import type { CabinetItem } from "@/domain/documents";
 import { estimateTotals } from "@/lib/estimate-tax";
 import { resolveAuthorizationPolicy } from "@/domain/shop-authorization";
 import { RoCheckIn } from "@/components/ro-check-in";
+import { earlierDeclinedWork } from "@/domain/declined-work";
 import { RoCheckinEditor } from "@/components/ro-checkin-editor";
 import { CombinedCheckIn } from "@/components/combined-check-in";
 import { TechnicianRepairs } from "@/components/technician-repairs";
@@ -359,6 +360,16 @@ export default async function JobsPage({
                 )
             )[0]
           : undefined,
+      // Only the estimate builder offers it; technicians never price work.
+      earlierDeclined:
+        edit && page.selected && selectedCustomer && s.role !== "technician"
+          ? await earlierDeclinedWork(tx, {
+              jobId: page.selected.id,
+              customerId: selectedCustomer,
+              vehicleId: (page.selected.data as { vehicleId?: string | null })
+                .vehicleId,
+            })
+          : [],
       jobNotes: selectedCustomer
         ? await listNotes(tx, selectedCustomer, undefined, {
             jobId: page.selected!.id,
@@ -895,6 +906,7 @@ export default async function JobsPage({
               key={selected.version}
               markup={data.workflowSettings.partsMarkup}
               commonJobs={data.commonJobs}
+              earlierDeclined={data.earlierDeclined}
               requote={requote === "1"}
               declined={
                 flow?.declined

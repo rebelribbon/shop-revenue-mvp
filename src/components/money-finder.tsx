@@ -386,6 +386,13 @@ export function MoneyFinder({
                 </>
               )}
           </div>
+          {item.category === "declined" && !readOnly && (
+            <p className="muted">
+              Price was the problem? Start job. When you price the new RO, this
+              work is waiting under “Declined on an earlier visit” to add back
+              at a lower price.
+            </p>
+          )}
           <p>
             Last manual contact:{" "}
             {item.lastContactAt
