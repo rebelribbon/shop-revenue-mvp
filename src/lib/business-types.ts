@@ -36,8 +36,8 @@ export function workspaceLabels(type: string) {
     ? {
         assets: "Vehicles",
         materials: "Parts",
-        jobs: "Jobs",
-        newJob: "New job",
+        jobs: "Repair orders",
+        newJob: "New RO",
         example: "Brakes, diagnosis, scheduled service",
       }
     : {

@@ -1,3 +1,5 @@
+import { jobReference } from "@/lib/job-reference";
+import { jobNumbers } from "@/domain/jobs";
 import { HydratedMain } from "@/components/hydrated-main";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { Notes, Readings } from "@/components/memory";
@@ -59,6 +61,7 @@ export default async function VehicleDetailPage(props: {
     [v.year, v.make, v.model, v.trim].filter(Boolean).join(" ") || "Vehicle";
   const extra = await withTenant(s.businessId, s.actor, async (tx) => ({
     rows: await listRecommendations(tx, vehicleId),
+    numbers: await jobNumbers(tx, { customerId }),
     zone: (
       await tx.select().from(business).where(eq(business.id, s.businessId))
     )[0].timezone,
@@ -108,8 +111,12 @@ export default async function VehicleDetailPage(props: {
                       <span className="row-main">
                         <strong>{job.title}</strong>
                         <span className="muted">
-                          RO {job.id.slice(0, 8).toUpperCase()} ·{" "}
-                          {job.createdAt.toLocaleDateString("en-US")}
+                          {jobReference(
+                            job.id,
+                            true,
+                            extra.numbers.get(job.id),
+                          )}{" "}
+                          · {job.createdAt.toLocaleDateString("en-US")}
                         </span>
                       </span>
                       <span className={statusTone(job.status)}>
@@ -136,8 +143,12 @@ export default async function VehicleDetailPage(props: {
                       <span className="row-main">
                         <strong>{job.title}</strong>
                         <span className="muted">
-                          RO {job.id.slice(0, 8).toUpperCase()} ·{" "}
-                          {job.createdAt.toLocaleDateString("en-US")}
+                          {jobReference(
+                            job.id,
+                            true,
+                            extra.numbers.get(job.id),
+                          )}{" "}
+                          · {job.createdAt.toLocaleDateString("en-US")}
                         </span>
                       </span>
                       <span className={statusTone(job.status)}>

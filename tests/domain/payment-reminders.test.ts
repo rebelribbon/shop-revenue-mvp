@@ -47,6 +47,7 @@ describe("Payment reminders", () => {
       firstName: "A",
       sentCount: 0,
       lastSentAt: null,
+      payOnline: true,
     };
     expect(isDue(base, settings, "2026-11-09", TZ)).toBe(false);
     expect(isDue(base, settings, "2026-11-10", TZ)).toBe(true);
@@ -86,9 +87,12 @@ describe("Payment reminders", () => {
     await runPaymentReminders();
     const [first] = mailTo(to);
     expect(first.subject).toMatch(/Reminder: .* invoice #\d+, \$120\.00 due/);
+    // This test shop has no online card payments, so the reminder links the
+    // invoice without promising a pay button.
     expect(first.text).toMatch(
-      /Pay online: http:\/\/localhost:3000\/invoice\//,
+      /View your invoice: http:\/\/localhost:3000\/invoice\//,
     );
+    expect(first.text).not.toContain("Pay online");
     expect(first.replyTo).toBe(f.t.owner.email);
 
     await runPaymentReminders();

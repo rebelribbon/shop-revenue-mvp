@@ -12,7 +12,7 @@ export function WorkNavigation({
     <nav className="section-tabs" aria-label="Work stages">
       {(
         [
-          ["jobs", "Jobs"],
+          ["jobs", isAutomotive(businessType) ? "ROs" : "Jobs"],
           ["estimates", "Estimates"],
           ["invoices", "Invoices"],
           ["parts", isAutomotive(businessType) ? "Parts" : "Materials"],

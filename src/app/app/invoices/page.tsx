@@ -11,8 +11,13 @@ import { getBusinessProfile } from "@/domain/business-profile";
 import { WorkNavigation } from "@/components/work-navigation";
 import Link from "next/link";
 import { StripeButton, StripeRefundForm } from "@/components/stripe-controls";
-import { invoiceCheckout, invoiceRefund, estimateVersion } from "@/db/schema";
-import { eq, inArray, and } from "drizzle-orm";
+import {
+  activity,
+  invoiceCheckout,
+  invoiceRefund,
+  estimateVersion,
+} from "@/db/schema";
+import { eq, inArray, and, sql } from "drizzle-orm";
 import { activeCheckoutStates } from "@/domain/payments";
 import { withTenant } from "@/db/tenant";
 import { listEstimates } from "@/domain/estimates";
@@ -60,10 +65,29 @@ export default async function InvoicesPage({
             ),
           )
       : [];
+    const invoices = await listInvoices(tx, params.invoiceId);
+    // Has the open invoice gone to the customer yet? A new one opens on Send.
+    const open = invoices.find((i) => i.id === params.invoiceId);
+    const [shared] = open
+      ? await tx
+          .select({ id: activity.id })
+          .from(activity)
+          .where(
+            and(
+              eq(activity.businessId, tx.businessId),
+              eq(activity.subjectType, "job"),
+              eq(activity.subjectId, open.quoteId),
+              eq(activity.kind, "job.shared"),
+              sql`${activity.data}->>'documentId' = ${open.id}`,
+            ),
+          )
+          .limit(1)
+      : [];
     return {
       profile: await getBusinessProfile(tx),
       template: await getInvoiceTemplate(tx),
-      invoices: await listInvoices(tx, params.invoiceId),
+      invoices,
+      sent: Boolean(shared),
       reminders: params.invoiceId
         ? await reminderHistory(tx, params.invoiceId)
         : [],
@@ -233,9 +257,12 @@ export default async function InvoicesPage({
             ["history", "History"],
             ["more", "More"],
           ] as const;
+          const unsent = !data.sent && !i.voidedAt && i.balanceCents > 0;
           const tab = tabs.some(([key]) => key === params.tab)
             ? params.tab
-            : "pay";
+            : unsent
+              ? "send"
+              : "pay";
           return (
             <article className="card" key={i.id} id={`invoice-${i.id}`}>
               {summary}
@@ -246,7 +273,7 @@ export default async function InvoicesPage({
                 {tabs.map(([key, label]) => (
                   <Link
                     key={key}
-                    href={`/app/invoices?invoiceId=${i.id}${key === "pay" ? "" : `&tab=${key}`}`}
+                    href={`/app/invoices?invoiceId=${i.id}&tab=${key}`}
                     aria-current={tab === key ? "page" : undefined}
                   >
                     {label}
@@ -300,7 +327,12 @@ export default async function InvoicesPage({
               {tab === "send" && (
                 <section aria-label="Send">
                   {!i.voidedAt ? (
-                    <DocumentShare id={i.id} kind="invoice" autoOpen />
+                    <DocumentShare
+                      id={i.id}
+                      kind="invoice"
+                      autoOpen
+                      primary={unsent}
+                    />
                   ) : (
                     <p>This invoice is void.</p>
                   )}

@@ -10,6 +10,7 @@ import { withGlobalWorker, withTenant, type TenantTx } from "@/db/tenant";
 import { AppError, safeErrorDiagnostic } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { openShareToken } from "@/lib/share-token";
+import { canPayOnline } from "@/lib/invoice-pay";
 import { addLocalDays, localDateKey } from "@/lib/timezone";
 import { emailProvider, type OutboundEmail } from "@/providers/email";
 import { rotateInvoiceLink } from "./invoices";
@@ -68,6 +69,7 @@ type OpenInvoice = {
   firstName: string;
   sentCount: number;
   lastSentAt: Date | null;
+  payOnline: boolean;
 };
 
 async function openInvoices(tx: TenantTx, invoiceId?: string) {
@@ -76,6 +78,9 @@ async function openInvoices(tx: TenantTx, invoiceId?: string) {
       i.total_cents - coalesce((SELECT sum(p.amount_cents) FROM app.invoice_payment p
         WHERE p.business_id=i.business_id AND p.invoice_id=i.id),0) AS balance,
       i.due_on::text AS due_on, i.created_at, i.expires_at, i.share_token_ciphertext AS sealed,
+      i.display, (SELECT b.invoice_display FROM app.business b WHERE b.id=i.business_id) AS display_template,
+      EXISTS(SELECT 1 FROM app.stripe_connection sc WHERE sc.business_id=i.business_id
+        AND sc.account_id IS NOT NULL AND sc.card_payments_status='active') AS online_enabled,
       c.email, c.email_opted_out_at IS NOT NULL AS opted_out, c.first_name,
       (SELECT count(*) FROM app.payment_reminder r WHERE r.business_id=i.business_id
         AND r.invoice_id=i.id AND r.status='sent' AND r.automatic) AS sent_count,
@@ -100,6 +105,15 @@ async function openInvoices(tx: TenantTx, invoiceId?: string) {
       firstName: String(x.first_name ?? ""),
       sentCount: Number(x.sent_count),
       lastSentAt: x.last_sent ? new Date(x.last_sent as string) : null,
+      // Same test as the invoice page's "Pay online securely" button.
+      payOnline: canPayOnline({
+        voided: false,
+        paidCents: 0,
+        totalCents: Number(x.balance),
+        onlinePaymentEnabled: Boolean(x.online_enabled),
+        displayTemplate: x.display_template,
+        display: x.display,
+      }),
     }))
     .filter((i) => i.balanceCents > 0);
 }
@@ -185,7 +199,9 @@ async function prepare(
     "",
     `This is a friendly reminder that invoice #${inv.number}${inv.title ? ` for ${inv.title}` : ""} has ${money(inv.balanceCents)} still due${dueText}.`,
     "",
-    `Pay online: ${appUrl(path)}`,
+    inv.payOnline
+      ? `Pay online: ${appUrl(path)}`
+      : `View your invoice: ${appUrl(path)}`,
     "",
     shop.phone
       ? `Questions? Call us at ${shop.phone} or reply to this email.`

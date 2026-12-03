@@ -14,10 +14,14 @@ export const metadata = {
 };
 export default async function InvoicePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ payment?: string }>;
 }) {
   const { token } = await params;
+  // Back from Stripe checkout with a payment still settling.
+  const processing = (await searchParams).payment === "processing";
   const i = await readPublicInvoice(token);
   if (!i) notFound();
   const display = effectiveDisplay(i.displayTemplate, i.display);
@@ -45,10 +49,12 @@ export default async function InvoicePage({
           (canPayOnline(i) ? (
             <>
               <StripeButton kind="pay" token={token} />
-              <p className="muted">
-                Payment is confirmed after Stripe verifies it. If you just paid,
-                refresh this invoice shortly.
-              </p>
+              {processing && (
+                <p className="muted" role="status">
+                  Thanks — your payment is being confirmed. Refresh this page in
+                  a minute to see it.
+                </p>
+              )}
             </>
           ) : (
             <p>Contact the shop to arrange payment.</p>

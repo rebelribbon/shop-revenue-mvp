@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { currentMemberRole, canManageTeam } from "./membership";
 import { AppError } from "@/lib/errors";
 import { z } from "zod";
@@ -316,6 +316,7 @@ export async function getJob(tx: TenantTx, id: string) {
       title: jobRecord.title,
       data: jobRecord.data,
       createdAt: jobRecord.costedAt,
+      roNumber: jobRecord.roNumber,
       cancelledAt: jobRecord.cancelledAt,
       cancelReason: jobRecord.cancelReason,
     })
@@ -366,6 +367,7 @@ export async function listJobs(
       data: jobRecord.data,
       customerId: jobRecord.customerId,
       createdAt: jobRecord.costedAt,
+      roNumber: jobRecord.roNumber,
     })
     .from(jobRecord)
     // Cancelled ROs stay on record but leave every list.
@@ -391,6 +393,10 @@ export async function listJobs(
         query.trim()
           ? or(
               ilike(latest.title, pattern),
+              // "1042" or "RO-1042" finds that RO.
+              /^(ro[-\s#]*)?\d{1,9}$/i.test(query.trim())
+                ? eq(latest.roNumber, Number(query.trim().replace(/\D/g, "")))
+                : undefined,
               // Find the matching customers once and join on the indexed
               // id; comparing id::text to the JSON per RO scanned every
               // customer for every RO (2.6 s at 3,000 ROs).
@@ -501,6 +507,7 @@ async function documentJobs(
     version: v.id,
     title: v.snapshot.title,
     createdAt: v.createdAt,
+    roNumber: null as number | null,
     documentOnly: true,
     data: {
       customerId: v.customerId,
@@ -528,4 +535,24 @@ async function documentJobs(
         })),
     },
   }));
+}
+
+/** RO numbers by job id, for pages that hold job ids but not the job rows. */
+export async function jobNumbers(
+  tx: TenantTx,
+  by: { customerId: string } | { ids: string[] },
+): Promise<Map<string, number>> {
+  if ("ids" in by && !by.ids.length) return new Map();
+  const rows = await tx
+    .select({ id: jobRecord.id, roNumber: jobRecord.roNumber })
+    .from(jobRecord)
+    .where(
+      and(
+        eq(jobRecord.businessId, tx.businessId),
+        "ids" in by
+          ? inArray(jobRecord.id, by.ids)
+          : eq(jobRecord.customerId, by.customerId),
+      ),
+    );
+  return new Map(rows.map((r) => [r.id, r.roNumber]));
 }

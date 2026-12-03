@@ -127,7 +127,11 @@ export async function prepareHandoffPing(
   const otherId = toTechnician ? data.advisorUserId : data.technicianUserId;
   const other = otherId ? await member(tx, otherId) : null;
   const shopName = shop.dba?.trim() || shop.legalName;
-  const ref = jobReference(jobId, isAutomotive(shop.businessType));
+  const ref = jobReference(
+    jobId,
+    isAutomotive(shop.businessType),
+    job.roNumber,
+  );
   const base = process.env.APP_BASE_URL?.replace(/\/$/, "");
   const link = base ? `${base}/app/jobs?job=${jobId}` : null;
   const advisor = other?.name?.trim() || "The front office";

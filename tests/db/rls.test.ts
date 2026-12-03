@@ -189,6 +189,16 @@ const builders: Record<string, Builder> = {
       ).id;
     });
   },
+  // One RO-number counter per shop, created with the shop's first RO.
+  "app.job_number": async (t) => {
+    await builders["app.job"](t);
+    return withTenant(t.businessId, t.owner.actor, async (tx) => {
+      const r = await tx.execute(
+        sql`select id from app.job_number where business_id=${t.businessId}`,
+      );
+      return String(r.rows[0].id);
+    });
+  },
   "app.booking_slot": async (t) =>
     withTenant(t.businessId, t.owner.actor, async (tx) => {
       const id = randomUUID();

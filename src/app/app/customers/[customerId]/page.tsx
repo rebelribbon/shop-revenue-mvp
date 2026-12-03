@@ -22,6 +22,7 @@ import { withTenant } from "@/db/tenant";
 import { getCustomerWithVehicles } from "@/domain/customers";
 import { listAdvisors } from "@/domain/assignments";
 import { canManageTeam } from "@/domain/membership";
+import { jobNumbers } from "@/domain/jobs";
 import { assignCustomerAction } from "@/server/actions/assignments";
 import {
   customerHistory,
@@ -74,6 +75,7 @@ export default async function CustomerDetailPage(props: {
     lastReview,
     canManage,
     advisors,
+    roNumbers,
   ] = await withTenant(s.businessId, s.actor, async (tx) =>
     Promise.all([
       getCustomerWithVehicles(tx, customerId),
@@ -88,6 +90,7 @@ export default async function CustomerDetailPage(props: {
       lastReviewRequest(tx, customerId),
       canManageTeam(tx),
       listAdvisors(tx),
+      jobNumbers(tx, { customerId }),
     ]),
   );
   const profileNotes = notes.filter((n) => n.kind === "profile");
@@ -481,7 +484,11 @@ export default async function CustomerDetailPage(props: {
                       <WorkCard
                         key={j.id}
                         href={`/app/jobs?job=${j.id}`}
-                        reference={jobReference(j.id, auto)}
+                        reference={jobReference(
+                          j.id,
+                          auto,
+                          roNumbers.get(j.id),
+                        )}
                         title={j.title}
                         status={statusLabels[j.status]}
                         statusClass={statusTone(j.status)}
@@ -592,7 +599,11 @@ export default async function CustomerDetailPage(props: {
                         <li key={j.id}>
                           <WorkCard
                             href={`/app/jobs?job=${j.id}`}
-                            reference={jobReference(j.id, auto)}
+                            reference={jobReference(
+                              j.id,
+                              auto,
+                              roNumbers.get(j.id),
+                            )}
                             title={`${j.repeats ? "↻ " : ""}${j.title}`}
                             detail={
                               j.plan && j.plan.status !== "ended"
@@ -630,7 +641,12 @@ export default async function CustomerDetailPage(props: {
               <ul className="row-list">
                 {history.map((e) => (
                   <li key={e.id}>
-                    <HistoryRow item={e} timeZone={tz} automotive={auto} />
+                    <HistoryRow
+                      item={e}
+                      timeZone={tz}
+                      automotive={auto}
+                      roNumbers={roNumbers}
+                    />
                   </li>
                 ))}
               </ul>
@@ -858,10 +874,12 @@ function HistoryRow({
   item,
   timeZone,
   automotive,
+  roNumbers,
 }: {
   item: HistoryItem;
   timeZone: string;
   automotive: boolean;
+  roNumbers: Map<string, number>;
 }) {
   const formatTime = (at: Date) =>
     at.toLocaleString("en-US", {
@@ -875,7 +893,9 @@ function HistoryRow({
   const when = formatTime(item.at);
   if (item.contact) {
     const { jobId, loggedBy, opened, taskUpdate, fullNote } = item.contact;
-    const reference = jobId ? jobReference(jobId, automotive) : undefined;
+    const reference = jobId
+      ? jobReference(jobId, automotive, roNumbers.get(jobId))
+      : undefined;
     const taskDetail =
       taskUpdate?.kind === "follow_up"
         ? `Follow up on ${formatDateOnly(taskUpdate.dueOn)}`

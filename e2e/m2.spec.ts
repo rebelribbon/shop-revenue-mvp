@@ -158,7 +158,7 @@ test("M2 mobile navigation reaches focused job and customer creation without ove
   await expect(
     page.getByRole("heading", { name: "Repair orders", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "New job", exact: true }).click();
+  await page.getByRole("link", { name: "New RO", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "New RO", exact: true }),
   ).toBeVisible();
