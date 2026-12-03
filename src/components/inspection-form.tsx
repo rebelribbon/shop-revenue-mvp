@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { showNextStep } from "@/lib/next-step-scroll";
 import { tireReadings } from "@/lib/inspection-templates";
 import { diagnosisText } from "@/lib/diagnosis-text";
 import { useMediaTransfers } from "./media-transfers";
@@ -145,7 +146,10 @@ export function InspectionForm({
       setMessage(
         submit ? "Inspection submitted to the advisor." : "Progress saved.",
       );
-      if (submit) router.refresh();
+      if (submit) {
+        showNextStep();
+        router.refresh();
+      }
       return true;
     } catch {
       setMessage("Could not save. Your answers remain here. Please retry.");
