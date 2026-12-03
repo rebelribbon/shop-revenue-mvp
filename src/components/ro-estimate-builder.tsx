@@ -143,6 +143,8 @@ export function RoEstimateBuilder({
     fromJob(initial, laborRateCents, laborCostCents),
   );
   const [pending, setPending] = useState(false);
+  // Repairs whose description box is open.
+  const [describing, setDescribing] = useState<Set<string>>(() => new Set());
   const [message, setMessage] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
@@ -436,7 +438,18 @@ export function RoEstimateBuilder({
           </div>
           <details
             className="ro-pricing-description"
-            open={!repair.name.trim()}
+            // Opens for a repair with no name yet and stays open while the
+            // advisor types; tying it to the name closed it on the first key.
+            open={describing.has(repair.id) || !repair.name}
+            onToggle={(e) => {
+              const open = (e.currentTarget as HTMLDetailsElement).open;
+              setDescribing((current) => {
+                const next = new Set(current);
+                if (open) next.add(repair.id);
+                else next.delete(repair.id);
+                return next;
+              });
+            }}
           >
             <summary>
               {repair.name.trim()
@@ -449,9 +462,11 @@ export function RoEstimateBuilder({
                 required
                 maxLength={130}
                 value={repair.name}
-                onChange={(e) =>
-                  change(repair.id, (r) => ({ ...r, name: e.target.value }))
-                }
+                onChange={(e) => {
+                  if (!describing.has(repair.id))
+                    setDescribing((current) => new Set(current).add(repair.id));
+                  change(repair.id, (r) => ({ ...r, name: e.target.value }));
+                }}
                 placeholder="Example: Replace leaking upper radiator hose"
               />
             </label>
