@@ -6864,3 +6864,8 @@ main.customer-index-page {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* Clear the top bar when the current step scrolls into view. */
+.ro-stage-panel {
+  scroll-margin-top: 80px;
+}

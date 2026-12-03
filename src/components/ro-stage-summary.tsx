@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { FollowStep } from "./follow-step";
 import type { JobWorkflow } from "@/domain/job-workflow";
 
 type Stage = JobWorkflow["stage"];
@@ -225,6 +226,7 @@ export function RoStageSummary({
       className="ro-stage-panel ro-guided-stage"
       aria-label="Repair order progress"
     >
+      <FollowStep step={`${active}:${shownTitle}`} />
       <p className="muted ro-stage-eyebrow">
         {released
           ? "ALL STEPS DONE"
