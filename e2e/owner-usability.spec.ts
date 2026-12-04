@@ -116,7 +116,7 @@ test("owner can reuse common jobs, book a future visit, and log expenses without
     fullPage: true,
   });
   await page.goto("/app/schedule?new=1");
-  await page.getByText("Add customer here", { exact: true }).click();
+  await page.getByRole("radio", { name: "New customer", exact: true }).check();
   await page
     .getByLabel("New customer first name", { exact: true })
     .fill(`New ${name}`);

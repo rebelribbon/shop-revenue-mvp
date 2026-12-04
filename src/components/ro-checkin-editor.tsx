@@ -182,9 +182,7 @@ export function RoCheckinEditor({
             setMileageIn(event.target.value.replace(/\D/g, ""))
           }
         />
-        <label htmlFor="ro-intake-concerns">
-          Customer concerns / reason for visit
-        </label>
+        <label htmlFor="ro-intake-concerns">What’s the car here for?</label>
         <textarea
           id="ro-intake-concerns"
           rows={4}

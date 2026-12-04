@@ -233,7 +233,7 @@ test("combined check-in retains unsaved concerns when switching customer and veh
 }) => {
   await signInAutomotive(page);
   await page.goto("/app/jobs?new=1");
-  const concerns = page.getByLabel("Customer concerns / reason for visit", {
+  const concerns = page.getByLabel("What’s the car here for?", {
     exact: true,
   });
   await concerns.fill("Keep this concern while entering a new customer.");
@@ -340,7 +340,7 @@ test("the job clock survives reload and holds show the saved reason and age", as
   page,
 }) => {
   await signInAutomotive(page);
-  const ro = await createNativeRo(page);
+  await createNativeRo(page);
   // The clock and hold live on the RO's Details tab.
   await page.getByRole("link", { name: "Details", exact: true }).click();
   await page

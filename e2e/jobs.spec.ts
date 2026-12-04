@@ -206,7 +206,7 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
     .getByRole("button", { name: "Sign authorization", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Decision recorded", exact: true }),
+    page.getByRole("heading", { name: /^You approved \$/ }),
   ).toBeVisible();
   await auditUX(page);
   await page.reload();
@@ -301,7 +301,9 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
   await expect(
     page.getByRole("button", { name: "Email a payment reminder", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Email it", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Email invoice", exact: true })
+    .click();
   await expect(page.getByText(/Submitted to job-/)).toBeVisible();
   await page
     .getByRole("button", { name: "Email a payment reminder", exact: true })

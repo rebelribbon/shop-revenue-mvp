@@ -566,9 +566,19 @@ export function InspectionForm({
                 setAssessment((a) => ({ ...a, diagnosis: e.target.value }))
               }
               disabled={!ready || pending}
+              aria-describedby={
+                assessment.diagnosis.trim()
+                  ? undefined
+                  : `inspection-diagnosis-hint-${jobId}`
+              }
             />
           ) : (
             <p>{assessment.diagnosis || "No diagnosis recorded."}</p>
+          )}
+          {canEdit && !assessment.diagnosis.trim() && (
+            <p className="notice" id={`inspection-diagnosis-hint-${jobId}`}>
+              Add the technician diagnosis to submit.
+            </p>
           )}
           {sections.map((name, index) => {
             const group = items.filter((item) => sectionName(item) === name);
@@ -632,11 +642,35 @@ export function InspectionForm({
                 required labels above.
               </p>
             )}
-          {!canSubmit && canEdit && (
-            <p role="alert" className="notice">
-              Finish unchecked items, required findings, and the technician
-              diagnosis.
-            </p>
+          {canEdit && (!allComplete || !pickupComplete) && (
+            // Name exactly what is still missing, nothing else. A missing
+            // diagnosis is flagged beside its own field above.
+            <ul role="alert" className="notice">
+              {!pickupComplete && (
+                <li>Go back to “Pick up vehicle” and enter the rack or bay.</li>
+              )}
+              {items.some((i) => i.status === "unchecked") && (
+                <li>
+                  Mark the{" "}
+                  {items.filter((i) => i.status === "unchecked").length}{" "}
+                  unchecked item(s).
+                </li>
+              )}
+              {items.some(
+                (i) => i.status !== "unchecked" && !pointComplete(i),
+              ) && (
+                <li>
+                  Add what you found and the recommended work for{" "}
+                  {items
+                    .filter(
+                      (i) => i.status !== "unchecked" && !pointComplete(i),
+                    )
+                    .map((i) => i.label)
+                    .join(", ")}
+                  .
+                </li>
+              )}
+            </ul>
           )}
         </section>
       )}

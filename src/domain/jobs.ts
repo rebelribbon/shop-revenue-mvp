@@ -1,4 +1,5 @@
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { titleCase } from "@/lib/title-case";
 import { currentMemberRole, canManageTeam } from "./membership";
 import { AppError } from "@/lib/errors";
 import { z } from "zod";
@@ -555,4 +556,46 @@ export async function jobNumbers(
       ),
     );
   return new Map(rows.map((r) => [r.id, r.roNumber]));
+}
+
+/**
+ * "RO-1012", "ro 1012", "#1012" or "1012": the RO with that number, if any.
+ * Returns the job plus its customer and vehicle so search can show
+ * "RO-1012 · Casey Walkthrough · 2020 Honda Civic".
+ */
+export async function findJobByNumber(tx: TenantTx, query: string) {
+  // A leading zero is a VIN ending (…004352), not an RO.
+  const m = /^(?:(ro|job)[-\s#]*|#)?([1-9]\d{0,8})$/i.exec(query.trim());
+  if (!m) return null;
+  const r = await tx.execute(sql`
+    select j.id, j.ro_number, c.display_name as customer_name,
+      v.year, v.make, v.model
+    from app.job j
+    left join app.customer c on c.business_id = j.business_id and c.id = j.customer_id
+    left join app.vehicle v on v.business_id = j.business_id and v.id = j.vehicle_id
+    where j.business_id = ${tx.businessId} and j.ro_number = ${Number(m[2])}
+    limit 1`);
+  const row = r.rows[0] as
+    | {
+        id: string;
+        ro_number: number;
+        customer_name: string | null;
+        year: number | null;
+        make: string | null;
+        model: string | null;
+      }
+    | undefined;
+  return row
+    ? {
+        id: row.id,
+        roNumber: row.ro_number,
+        customerName: row.customer_name,
+        vehicle:
+          [row.year, titleCase(row.make), row.model]
+            .filter(Boolean)
+            .join(" ") || null,
+        // Typed with an RO/# prefix: they clearly mean the RO.
+        explicit: Boolean(m[1]) || query.trim().startsWith("#"),
+      }
+    : null;
 }

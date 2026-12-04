@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { withTenant } from "@/db/tenant";
 import { createCustomer, createVehicle } from "@/domain/customers";
-import { createJob, getJob, listJobs } from "@/domain/jobs";
+import { createJob, findJobByNumber, getJob, listJobs } from "@/domain/jobs";
 import { jobReference } from "@/lib/job-reference";
 import { meta, seedTenant } from "../helpers/fixtures";
 
@@ -69,4 +69,20 @@ it("each shop's ROs count up from 1001, and edits keep the number", async () => 
     const found = await second.run((tx) => listJobs(tx, q));
     expect(found.map((j) => j.id)).toEqual([second.job.id]);
   }
+
+  // Quick find: "RO-1002", "#1002" and "1002" all find it; a VIN ending
+  // with a leading zero does not.
+  for (const q of ["RO-1002", "ro 1002", "#1002", "1002"]) {
+    const hit = await second.run((tx) => findJobByNumber(tx, q));
+    expect(hit?.id).toBe(second.job.id);
+    expect(hit?.customerName).toContain("Second");
+  }
+  expect(
+    (await second.run((tx) => findJobByNumber(tx, "RO-1002")))?.explicit,
+  ).toBe(true);
+  expect(
+    (await second.run((tx) => findJobByNumber(tx, "1002")))?.explicit,
+  ).toBe(false);
+  expect(await second.run((tx) => findJobByNumber(tx, "001002"))).toBeNull();
+  expect(await second.run((tx) => findJobByNumber(tx, "RO-9999"))).toBeNull();
 });

@@ -133,7 +133,12 @@ export function DocumentShare({
   }, [autoOpen, id, kind, initial]);
   return (
     <div className="document-sharing" data-ux-ready={ready}>
-      {!data ? (
+      {!data && autoOpen && !message ? (
+        // Opening on its own: no extra "Send" click for the advisor to stop at.
+        <p className="muted" role="status">
+          Getting send options ready…
+        </p>
+      ) : !data ? (
         <button
           type="button"
           className={`btn ${primary ? "primary" : "secondary"}`}
@@ -277,7 +282,7 @@ export function DocumentShare({
                   }
                 }}
               >
-                {sendingEmail ? "Sending…" : "Email it"}
+                {sendingEmail ? "Sending…" : `Email ${kind}`}
               </button>
             )}
           </div>

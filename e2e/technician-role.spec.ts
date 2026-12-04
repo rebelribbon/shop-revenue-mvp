@@ -28,7 +28,7 @@ test("Technicians see only their jobs and no owner pages", async ({
   for (const title of [mine, other]) {
     await page.goto(vehicleUrl);
     await page.getByRole("link", { name: "+ New RO", exact: true }).click();
-    await page.getByLabel("Customer concerns / reason for visit").fill(title);
+    await page.getByLabel("What’s the car here for?").fill(title);
     await page
       .getByLabel("Assigned service advisor")
       .selectOption({ index: 1 });

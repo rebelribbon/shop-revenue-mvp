@@ -55,9 +55,30 @@ export const JOB_FILTERS = [
   label: string;
   statuses: readonly JobStatus[];
 }[];
-export type JobFilter = (typeof JOB_FILTERS)[number]["key"];
+// Narrow views opened from the Today tiles ("Ready to invoice · 3" shows
+// just those three). Not shown as chips; the list offers "View all" instead.
+export const JOB_FOCUS = [
+  {
+    key: "estimates",
+    label: "Estimates",
+    statuses: ["draft", "sent", "expired"],
+  },
+  { key: "approved", label: "Approved", statuses: ["won", "scheduled"] },
+  { key: "working", label: "In the shop", statuses: ["in_progress"] },
+  { key: "unbilled", label: "Ready to invoice", statuses: ["unbilled"] },
+] as const satisfies readonly {
+  key: string;
+  label: string;
+  statuses: readonly JobStatus[];
+}[];
+export type JobFilter =
+  (typeof JOB_FILTERS)[number]["key"] | (typeof JOB_FOCUS)[number]["key"];
 export const jobFilter = (key?: string) =>
-  JOB_FILTERS.find((f) => f.key === key) ?? JOB_FILTERS[0];
+  JOB_FILTERS.find((f) => f.key === key) ??
+  JOB_FOCUS.find((f) => f.key === key) ??
+  JOB_FILTERS[0];
+export const isFocusFilter = (key: string) =>
+  JOB_FOCUS.some((f) => f.key === key);
 
 export const statusTone = (s: JobStatus) =>
   s === "invoiced" || s === "unbilled"

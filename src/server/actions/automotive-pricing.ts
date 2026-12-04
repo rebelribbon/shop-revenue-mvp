@@ -150,7 +150,6 @@ export const classifyAutomotiveWorkAction = defineShopAction({
         "VALIDATION",
         "This repair is linked to an inspection finding and must stay identified as inspection-based.",
       );
-    const recommended = input.workSource !== "requested";
     const recommendationSource =
       input.workSource === "requested" ? undefined : input.workSource;
     await createJob(tx, {

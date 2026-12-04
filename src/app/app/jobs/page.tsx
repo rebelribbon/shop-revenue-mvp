@@ -1,3 +1,4 @@
+import { visitJobs } from "@/domain/appointments";
 import { releaseAutomotiveRoAction } from "@/server/actions/automotive-release";
 import { getShopWorkflow, jobHolds } from "@/domain/shop-workflow";
 import { JobHold } from "@/components/job-hold";
@@ -48,6 +49,7 @@ import { listCommonJobs } from "@/domain/common-jobs";
 import { loadJobWorkflows } from "@/domain/job-workflow";
 import {
   JOB_FILTERS,
+  isFocusFilter,
   JOB_STATUSES,
   jobFilter,
   jobStatus,
@@ -61,7 +63,7 @@ import {
   workspaceLabels,
 } from "@/lib/business-types";
 import { localDateKey } from "@/lib/timezone";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { and, eq, desc, inArray, sql } from "drizzle-orm";
 import {
@@ -211,6 +213,13 @@ export default async function JobsPage({
         )
         .where(eq(recommendation.businessId, tx.businessId))
         .limit(1000),
+      // A visit that already has an RO opens that RO, never a second check-in.
+      existingVisitRo:
+        sourceAppointmentId && !job
+          ? ((await visitJobs(tx, [sourceAppointmentId])).get(
+              sourceAppointmentId,
+            )?.jobId ?? null)
+          : null,
       sourceAppointment: sourceAppointmentId
         ? (
             await tx
@@ -417,6 +426,7 @@ export default async function JobsPage({
         : null,
     };
   });
+  if (data.existingVisitRo) redirect(`/app/jobs?job=${data.existingVisitRo}`);
   const techName = (id: string) =>
     id === s.actor.id
       ? "Me"
@@ -922,6 +932,22 @@ export default async function JobsPage({
               laborRateCents={data.profile?.laborSellRateCents}
               laborCostCents={data.profile?.laborCostRateCents}
               partsTaxable={data.profile?.partsTaxableDefault}
+              findings={{
+                concern: estimateInitial.concerns,
+                diagnosis: data.inspection.assessment?.diagnosis,
+                items: data.inspection.items.flatMap((item) =>
+                  item.status === "watch" || item.status === "fix"
+                    ? [
+                        {
+                          label: item.label,
+                          status: item.status,
+                          note: item.note,
+                          recommendedWork: item.recommendedWork,
+                        },
+                      ]
+                    : [],
+                ),
+              }}
             />
           ) : (
             <JobEditor
@@ -2134,19 +2160,25 @@ export default async function JobsPage({
                                   }
                                 />
                               ) : (
+                                // The step panel above already offers "Price
+                                // repairs"; only flows without it need one here.
+                                !inspectionFirst && (
+                                  <Link
+                                    className="btn primary"
+                                    href={`/app/jobs?edit=${selected.id}`}
+                                  >
+                                    Price repairs
+                                  </Link>
+                                )
+                              )}
+                              {draftLines.length > 0 && (
                                 <Link
-                                  className="btn primary"
+                                  className="ro-edit-pricing-link"
                                   href={`/app/jobs?edit=${selected.id}`}
                                 >
-                                  Finish parts &amp; labor
+                                  Edit pricing
                                 </Link>
                               )}
-                              <Link
-                                className="ro-edit-pricing-link"
-                                href={`/app/jobs?edit=${selected.id}`}
-                              >
-                                Edit parts &amp; labor
-                              </Link>
                             </>
                           ) : flow?.latest ? (
                             <>
@@ -2467,18 +2499,22 @@ export default async function JobsPage({
                               <p className="muted">
                                 {needsEstimateDraft
                                   ? "Your priced work is available as a draft below. Review it and finalize it here."
-                                  : "Finish parts and labor pricing to generate a draft estimate."}
+                                  : "Price the repairs to create a draft estimate."}
                               </p>
                             )}
                           </div>
-                          {auto && data.inspection?.complete && (
-                            <Link
-                              className="btn secondary"
-                              href={`/app/jobs?edit=${selected.id}`}
-                            >
-                              Edit parts and labor
-                            </Link>
-                          )}
+                          {auto &&
+                            data.inspection?.complete &&
+                            !flow?.latest?.estimate && (
+                              <Link
+                                className="btn secondary"
+                                href={`/app/jobs?edit=${selected.id}`}
+                              >
+                                {draftLines.length > 0
+                                  ? "Edit pricing"
+                                  : "Price repairs"}
+                              </Link>
+                            )}
                           {s.actor.type !== "support" && (
                             <details className="docs-add-menu">
                               <summary className="btn secondary">
@@ -2515,14 +2551,16 @@ export default async function JobsPage({
                           )}
                         </section>
                       )}
-                      {needsEstimateDraft && data.inspection?.complete && (
-                        <Link
-                          className="ro-edit-pricing-link"
-                          href={`/app/jobs?edit=${selected.id}`}
-                        >
-                          Edit parts &amp; labor
-                        </Link>
-                      )}
+                      {needsEstimateDraft &&
+                        data.inspection?.complete &&
+                        draftLines.length > 0 && (
+                          <Link
+                            className="ro-edit-pricing-link"
+                            href={`/app/jobs?edit=${selected.id}`}
+                          >
+                            Edit pricing
+                          </Link>
+                        )}
                       {needsEstimateDraft &&
                         draftLines.length > 0 &&
                         s.actor.type !== "support" &&
@@ -2997,6 +3035,14 @@ export default async function JobsPage({
                     </div>
                   </div>
                 </form>
+                {isFocusFilter(filter.key) && (
+                  <p className="notice" role="status">
+                    Showing {rows.length} {filter.label.toLowerCase()}.{" "}
+                    <Link href="/app/jobs?show=all">
+                      View all {auto ? "ROs" : "jobs"}
+                    </Link>
+                  </p>
+                )}
                 <div className="chip-links" role="group" aria-label="Show jobs">
                   {JOB_FILTERS.map((f) => (
                     <Link
@@ -3067,35 +3113,45 @@ export default async function JobsPage({
                               !!approvedEstimate;
                             const nextAction = !canFollowUp
                               ? undefined
-                              : awaiting
+                              : status === "unbilled" && approvedEstimate
                                 ? {
-                                    label: "Follow up",
-                                    href: followUpPath(j.id),
+                                    label: "Prepare invoice",
+                                    href: `/app/invoices?new=1&versionId=${approvedEstimate.id}`,
                                   }
-                                : needsAppointment
+                                : status === "invoiced" && flow?.currentInvoice
                                   ? {
-                                      label: "Book",
-                                      href: `/app/schedule?${new URLSearchParams(
-                                        {
-                                          new: "1",
-                                          customerId:
-                                            approvedEstimate.customerId,
-                                          ...(approvedEstimate.vehicleId
-                                            ? {
-                                                vehicleId:
-                                                  approvedEstimate.vehicleId,
-                                              }
-                                            : {}),
-                                          ...(approvedEstimate.serviceAssetId
-                                            ? {
-                                                serviceAssetId:
-                                                  approvedEstimate.serviceAssetId,
-                                              }
-                                            : {}),
-                                        },
-                                      )}`,
+                                      label: "Open invoice",
+                                      href: `/app/invoices?invoiceId=${flow.currentInvoice.id}`,
                                     }
-                                  : undefined;
+                                  : awaiting
+                                    ? {
+                                        label: "Follow up",
+                                        href: followUpPath(j.id),
+                                      }
+                                    : needsAppointment
+                                      ? {
+                                          label: "Book",
+                                          href: `/app/schedule?${new URLSearchParams(
+                                            {
+                                              new: "1",
+                                              customerId:
+                                                approvedEstimate.customerId,
+                                              ...(approvedEstimate.vehicleId
+                                                ? {
+                                                    vehicleId:
+                                                      approvedEstimate.vehicleId,
+                                                  }
+                                                : {}),
+                                              ...(approvedEstimate.serviceAssetId
+                                                ? {
+                                                    serviceAssetId:
+                                                      approvedEstimate.serviceAssetId,
+                                                  }
+                                                : {}),
+                                            },
+                                          )}`,
+                                        }
+                                      : undefined;
                             const waitingDays = flow?.estimateSharedAt
                               ? Math.max(
                                   0,

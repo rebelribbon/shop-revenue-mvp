@@ -237,7 +237,7 @@ test("core pages stay within three homepage clicks and primary actions follow th
   await expect(
     page.getByRole("heading", { name: "New RO", exact: true }),
   ).toBeVisible();
-  const concerns = page.getByLabel("Customer concerns / reason for visit", {
+  const concerns = page.getByLabel("What’s the car here for?", {
     exact: true,
   });
   await concerns.fill("Keep this draft");

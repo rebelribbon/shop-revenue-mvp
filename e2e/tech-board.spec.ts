@@ -28,7 +28,7 @@ test("Dispatch technician work and keep the owner board and appointments aligned
   await page.getByRole("button", { name: "Add vehicle", exact: true }).click();
   await expect(page).toHaveURL(/vehicles\/[0-9a-f-]+$/);
   await page.getByRole("link", { name: "+ New RO", exact: true }).click();
-  await page.getByLabel("Customer concerns / reason for visit").fill(name);
+  await page.getByLabel("What’s the car here for?").fill(name);
   await page.getByLabel("Assigned service advisor").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Create RO", exact: true }).click();
   await expect(page.getByLabel("Copy RO number")).toBeVisible();

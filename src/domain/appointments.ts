@@ -16,6 +16,8 @@ import {
   validateContactSource,
 } from "./recovery-source";
 import { getServiceAsset } from "./service-assets";
+import { loadJobWorkflows } from "./job-workflow";
+import { jobStatus, type JobStatus } from "@/lib/job-status";
 import { AppError, notFound } from "@/lib/errors";
 import {
   addLocalDays,
@@ -442,4 +444,64 @@ export async function listTodayTomorrow(tx: TenantTx, now = new Date()) {
       (r) => localDateKey(r.startsAt, timezone) === tomorrow,
     ),
   };
+}
+
+/**
+ * The RO opened from each visit, so the calendar can say "Open RO-1012 ·
+ * Done, not billed" and show its technician instead of offering a second
+ * check-in for a car that is already in the shop.
+ */
+export async function visitJobs(
+  tx: TenantTx,
+  appointmentIds: string[],
+): Promise<
+  Map<
+    string,
+    {
+      jobId: string;
+      roNumber: number;
+      status: JobStatus;
+      techUserId: string | null;
+    }
+  >
+> {
+  if (!appointmentIds.length) return new Map();
+  const r = await tx.execute(sql`
+    select distinct on (a.data->>'sourceAppointmentId')
+      a.data->>'sourceAppointmentId' as appointment_id,
+      j.id as job_id, j.ro_number,
+      (select ja.user_id from app.job_assignment ja
+        where ja.business_id = j.business_id and ja.job_id = j.id
+        order by ja.created_at desc limit 1) as tech_user_id
+    from app.activity a
+    join app.job j on j.business_id = a.business_id and j.id = a.subject_id
+    where a.business_id = ${tx.businessId}
+      and a.kind = 'job.costed'
+      and a.data->>'sourceAppointmentId' in (${sql.join(
+        appointmentIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})
+      and j.cancelled_at is null
+    order by a.data->>'sourceAppointmentId', a.occurred_at`);
+  const rows = r.rows as {
+    appointment_id: string;
+    job_id: string;
+    ro_number: number;
+    tech_user_id: string | null;
+  }[];
+  const flows = await loadJobWorkflows(
+    tx,
+    rows.map((row) => row.job_id),
+  );
+  return new Map(
+    rows.map((row) => [
+      row.appointment_id,
+      {
+        jobId: row.job_id,
+        roNumber: row.ro_number,
+        status: jobStatus(flows.get(row.job_id)!),
+        techUserId: row.tech_user_id,
+      },
+    ]),
+  );
 }

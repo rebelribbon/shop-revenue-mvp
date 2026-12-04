@@ -116,7 +116,7 @@ export function QuickFind({ automotive }: { automotive: boolean }) {
             maxLength={100}
             placeholder={
               automotive
-                ? "Name, phone, email, plate or last 6 VIN"
+                ? "Name, phone, plate, last 6 VIN or RO #"
                 : "Name, phone, address or equipment serial"
             }
           />

@@ -137,7 +137,7 @@ test("recovered revenue follows paid recommendation lines and keeps correction h
     .getByRole("button", { name: "Sign authorization", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Decision recorded", exact: true }),
+    page.getByRole("heading", { name: /^You approved \$/ }),
   ).toBeVisible();
   await page.goto("/app/invoices?new=1");
   await page
