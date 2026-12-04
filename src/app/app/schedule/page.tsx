@@ -13,6 +13,7 @@ import {
   visitStatusLabel,
 } from "@/domain/appointments";
 import { jobReference } from "@/lib/job-reference";
+import { getJob } from "@/domain/jobs";
 import { jobStatusLabels } from "@/lib/job-status";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { calendarDate } from "@/domain/owner-money";
@@ -32,6 +33,7 @@ export default async function VisitsPage({
     customerId?: string;
     vehicleId?: string;
     serviceAssetId?: string;
+    jobId?: string;
     sourceRecoveryItemId?: string;
     sourceContactActivityId?: string;
     week?: string;
@@ -53,7 +55,13 @@ export default async function VisitsPage({
       tx,
       visits.rows.map((r) => r.id),
     );
+    // "Schedule approved repairs" from an RO carries the RO into the visit.
+    const forJob =
+      creating && p.jobId && /^[0-9a-f-]{36}$/i.test(p.jobId)
+        ? await getJob(tx, p.jobId).catch(() => null)
+        : null;
     return {
+      forJob,
       ros,
       profile,
       today,
@@ -93,6 +101,12 @@ export default async function VisitsPage({
               vehicleId: p.vehicleId,
               serviceAssetId: p.serviceAssetId,
               day: data.anchor,
+              reason: data.forJob
+                ? `${jobReference(data.forJob.id, isAutomotive(data.profile?.businessType ?? "automotive"), data.forJob.roNumber)} approved repairs: ${data.forJob.title}`.slice(
+                    0,
+                    200,
+                  )
+                : undefined,
               startsAt: defaultVisitStart(
                 data.anchor,
                 new Date(),

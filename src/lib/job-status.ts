@@ -43,7 +43,9 @@ export const JOB_FILTERS = [
   { key: "all", label: "All", statuses: JOB_STATUSES },
   {
     key: "open",
-    label: "Open",
+    // Not just "open": finished repairs still waiting on billing or payment
+    // count here too.
+    label: "Active",
     statuses: ["draft", "sent", "won", "scheduled", "in_progress", "unbilled"],
   },
   { key: "owed", label: "Owes money", statuses: ["invoiced"] },

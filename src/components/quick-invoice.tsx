@@ -49,7 +49,7 @@ export function QuickInvoiceButton({
           }
         }}
       >
-        {pending ? "Creating invoice…" : `Create invoice · ${amountLabel}`}
+        {pending ? "Preparing invoice…" : `Prepare invoice · ${amountLabel}`}
       </button>
       <p className="muted">
         Due on receipt.{" "}

@@ -6,7 +6,7 @@ import type { TenantTx } from "@/db/tenant";
 import { jobStatus, type JobStatus } from "@/lib/job-status";
 import { jobAssignees } from "./assignments";
 import { calculateJob } from "./job-costing";
-import { loadJobWorkflows } from "./job-workflow";
+import { authorizedCents, loadJobWorkflows } from "./job-workflow";
 import { jobInput, listAllJobs } from "./jobs";
 
 export const STAGES = [
@@ -96,7 +96,7 @@ export async function loadPipeline(tx: TenantTx, now = new Date()) {
       amountCents:
         status === "invoiced"
           ? flow.balanceCents
-          : (snap?.totalCents ??
+          : (authorizedCents(flow) ??
             (parsed.success
               ? calculateJob(parsed.data.parts, parsed.data.labor).subtotalCents
               : 0)),

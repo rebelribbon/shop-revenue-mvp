@@ -320,13 +320,19 @@ export function JobWorkflow({
         ) : flow.stage === "working" ? (
           progress("completed", "Mark job finished")
         ) : flow.stage === "bill" ? (
-          <Link
-            className="btn primary"
-            data-page-primary
-            href={`/app/invoices?new=1&versionId=${e?.id}`}
-          >
-            Create invoice
-          </Link>
+          // On an RO, "Prepare invoice" lives in the step panel at the top;
+          // a second invoice button down here only adds doubt.
+          inspectionFirst ? (
+            <p className="muted">Prepare the invoice from the step above.</p>
+          ) : (
+            <Link
+              className="btn primary"
+              data-page-primary
+              href={`/app/invoices?new=1&versionId=${e?.id}`}
+            >
+              Prepare invoice
+            </Link>
+          )
         ) : (
           <Link
             className="btn primary"

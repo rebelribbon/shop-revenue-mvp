@@ -4,7 +4,7 @@ import type { TenantTx } from "@/db/tenant";
 import { jobStatus } from "@/lib/job-status";
 import { listTodayTomorrow } from "./appointments";
 import { listInvoices } from "./invoices";
-import { loadJobWorkflows } from "./job-workflow";
+import { authorizedCents, loadJobWorkflows } from "./job-workflow";
 import { jobInput, listJobs } from "./jobs";
 
 export type TodayItem = {
@@ -39,7 +39,9 @@ export async function todayAgenda(tx: TenantTx, now = new Date()) {
     const input = jobInput.safeParse(j.data);
     const customerId = input.success ? input.data.customerId : "";
     const name = flow.latest?.estimate.snapshot.customerName ?? "Customer";
+    // Bids show the full estimate; approved work shows only what was approved.
     const total = flow.latest?.estimate.snapshot.totalCents ?? null;
+    const approvedTotal = authorizedCents(flow);
     const status = jobStatus(flow, now);
     const sentAt = flow.latest?.estimate.createdAt;
     if (status === "sent" && sentAt && days(sentAt, now) >= 2)
@@ -72,7 +74,7 @@ export async function todayAgenda(tx: TenantTx, now = new Date()) {
         detail: name,
         href: `/app/invoices?new=1&versionId=${flow.latest?.estimate.id}`,
         action: "Create invoice",
-        amountCents: total,
+        amountCents: approvedTotal,
         urgent: true,
       });
     else if (status === "won" && flow.repeats)
@@ -83,7 +85,7 @@ export async function todayAgenda(tx: TenantTx, now = new Date()) {
         detail: "Start it to fill the calendar",
         href: `/app/jobs?job=${j.id}`,
         action: "Start service plan",
-        amountCents: total,
+        amountCents: approvedTotal,
         urgent: true,
       });
     else if (status === "won")
@@ -92,9 +94,16 @@ export async function todayAgenda(tx: TenantTx, now = new Date()) {
         kind: "schedule",
         title: `Won, not scheduled: ${j.title}`,
         detail: name,
-        href: `/app/schedule?new=1&customerId=${customerId}`,
-        action: "Schedule it",
-        amountCents: total,
+        href: `/app/schedule?${new URLSearchParams({
+          new: "1",
+          jobId: j.id,
+          customerId,
+          ...(input.success && input.data.vehicleId
+            ? { vehicleId: input.data.vehicleId }
+            : {}),
+        })}`,
+        action: "Schedule approved repairs",
+        amountCents: approvedTotal,
         urgent: false,
       });
   }

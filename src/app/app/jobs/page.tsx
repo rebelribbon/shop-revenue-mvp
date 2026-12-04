@@ -46,7 +46,7 @@ import { cancelJobAction } from "@/server/actions/jobs";
 import { cadenceText, untilText } from "@/lib/service-plans";
 import { HydratedMain } from "@/components/hydrated-main";
 import { listCommonJobs } from "@/domain/common-jobs";
-import { loadJobWorkflows } from "@/domain/job-workflow";
+import { authorizedCents, loadJobWorkflows } from "@/domain/job-workflow";
 import {
   JOB_FILTERS,
   isFocusFilter,
@@ -475,11 +475,19 @@ export default async function JobsPage({
   const filter = jobFilter(
     show ?? (stage?.startsWith("plan") ? "recurring" : undefined),
   );
+  // Switching List ↔ Board keeps what you were looking at.
+  const keep = new URLSearchParams({
+    ...(filter.key !== "all" ? { show: filter.key } : {}),
+    ...(q ? { q } : {}),
+    ...(sort ? { sort } : {}),
+  }).toString();
+  const withKeep = (base: string) =>
+    keep ? `${base}${base.includes("?") ? "&" : "?"}${keep}` : base;
   const totalOf = (id: string) => {
     const f = data.workflows.get(id)!;
     return (
       (f.currentInvoice ? f.paidCents + f.balanceCents : undefined) ??
-      f.latest?.estimate.snapshot.totalCents ??
+      authorizedCents(f) ??
       0
     );
   };
@@ -2885,13 +2893,13 @@ export default async function JobsPage({
             aria-label="Show jobs as"
           >
             <Link
-              href="/app/jobs?view=board"
+              href={withKeep("/app/jobs?view=board")}
               aria-current={data.pipeline ? "true" : undefined}
             >
               Board
             </Link>
             <Link
-              href="/app/jobs"
+              href={withKeep("/app/jobs")}
               aria-current={data.pipeline ? undefined : "true"}
             >
               List
@@ -2913,13 +2921,22 @@ export default async function JobsPage({
               ].map((o) => (
                 <Link
                   key={o.key || "all"}
-                  href={`/app/jobs?view=board${o.key ? `&tech=${o.key}` : ""}`}
+                  href={withKeep(
+                    `/app/jobs?view=board${o.key ? `&tech=${o.key}` : ""}`,
+                  )}
                   aria-current={(tech ?? "") === o.key ? "true" : undefined}
                 >
                   {o.label}
                 </Link>
               ))}
             </div>
+          )}
+          {data.pipeline && keep && (
+            <p className="notice" role="status">
+              Showing {filter.key !== "all" ? filter.label : "all"}
+              {q ? ` matching “${q}”` : ""}.{" "}
+              <Link href="/app/jobs?view=board">Show everything</Link>
+            </p>
           )}
           {data.pipeline ? (
             <div className="job-board" aria-label="Jobs board">
@@ -2931,9 +2948,29 @@ export default async function JobsPage({
                     : tech === "none"
                       ? null
                       : tech || undefined;
-                const cards = data.pipeline!.columns[
-                  stage.key as StageKey
-                ].filter((c) => want === undefined || c.techId === want);
+                const needle = (q ?? "").trim().toLowerCase();
+                const cards = data
+                  .pipeline!.columns[stage.key as StageKey].filter(
+                    (c) => want === undefined || c.techId === want,
+                  )
+                  // The list's status filter and search apply here too.
+                  .filter((c) =>
+                    (filter.statuses as readonly string[]).includes(c.status),
+                  )
+                  .filter(
+                    (c) =>
+                      !needle ||
+                      `${c.title} ${c.customerName} ${c.label ?? ""}`
+                        .toLowerCase()
+                        .includes(needle),
+                  )
+                  .sort((a, b) =>
+                    sort === "amount"
+                      ? b.amountCents - a.amountCents
+                      : sort === "oldest"
+                        ? b.ageDays - a.ageDays
+                        : 0,
+                  );
                 const total = {
                   count: cards.length,
                   cents: cards.reduce((t, c) => t + c.amountCents, 0),
@@ -3050,7 +3087,10 @@ export default async function JobsPage({
                       href={`/app/jobs?${new URLSearchParams({ show: f.key, ...(q ? { q } : {}), ...(sort ? { sort } : {}) })}`}
                       aria-current={filter.key === f.key ? "true" : undefined}
                     >
-                      {f.label} (
+                      {f.key === "open"
+                        ? `Active ${auto ? "ROs" : "jobs"}`
+                        : f.label}{" "}
+                      (
                       {
                         data.jobs.filter((j) =>
                           (f.statuses as readonly string[]).includes(
@@ -3062,6 +3102,11 @@ export default async function JobsPage({
                     </Link>
                   ))}
                 </div>
+                {filter.key === "open" && (
+                  <p className="muted">
+                    Work not yet closed, including billing and payment.
+                  </p>
+                )}
               </RecordSection>
               {!rows.length ? (
                 <div className="empty-records">
@@ -3130,10 +3175,11 @@ export default async function JobsPage({
                                       }
                                     : needsAppointment
                                       ? {
-                                          label: "Book",
+                                          label: "Schedule approved repairs",
                                           href: `/app/schedule?${new URLSearchParams(
                                             {
                                               new: "1",
+                                              jobId: j.id,
                                               customerId:
                                                 approvedEstimate.customerId,
                                               ...(approvedEstimate.vehicleId
@@ -3189,9 +3235,18 @@ export default async function JobsPage({
                                   }
                                   status={statusLabels[status]}
                                   statusClass={statusTone(status)}
-                                  amount={money(owed || totals.subtotalCents)}
+                                  amount={money(
+                                    owed ||
+                                      (flow?.latest?.authorization
+                                        ? (authorizedCents(flow) ?? 0)
+                                        : totals.subtotalCents),
+                                  )}
                                   amountLabel={
-                                    owed ? "Balance due" : "Estimate"
+                                    owed
+                                      ? "Balance due"
+                                      : flow?.latest?.authorization
+                                        ? "Approved"
+                                        : "Estimate"
                                   }
                                   ariaLabel={`Open job: ${j.title} · ${statusLabels[status]}`}
                                   nextAction={nextAction}
