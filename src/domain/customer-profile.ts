@@ -10,7 +10,11 @@ import {
   reviewRequest,
 } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant";
-import { loadJobWorkflows, stageLabels } from "./job-workflow";
+import {
+  authorizedCents,
+  loadJobWorkflows,
+  stageLabels,
+} from "./job-workflow";
 import { listCustomerTimeline } from "./customers";
 import { jobStatus } from "@/lib/job-status";
 import type { ContactTaskUpdate } from "@/lib/correspondence";
@@ -79,7 +83,7 @@ export async function listCustomerJobs(tx: TenantTx, customerId: string) {
           ? flow.plan.perVisitCents
           : flow.currentInvoice
             ? flow.paidCents + flow.balanceCents
-            : (flow.latest?.estimate.snapshot.totalCents ?? null),
+            : authorizedCents(flow),
         balanceCents: flow.currentInvoice ? flow.balanceCents : 0,
         plan: flow.plan,
       };

@@ -220,7 +220,9 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
       exact: true,
     })
     .locator("xpath=ancestor::article[1]");
-  await approvedJob.getByRole("link", { name: "Book", exact: true }).click();
+  await approvedJob
+    .getByRole("link", { name: "Schedule approved repairs", exact: true })
+    .click();
   await expect(page).toHaveURL(new RegExp(`[?&]vehicleId=${vehicleId}(?:&|$)`));
   await expect(
     page.getByLabel("Customer", { exact: true }).locator("option:checked"),
@@ -253,7 +255,7 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
   ).toBeVisible();
   await workflow
     .getByRole("link", {
-      name: "Create invoice",
+      name: "Prepare invoice",
       exact: true,
     })
     .click();

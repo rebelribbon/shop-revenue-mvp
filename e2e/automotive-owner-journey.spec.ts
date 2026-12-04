@@ -238,22 +238,12 @@ test("owner uses native controls from appointment through explicit customer deci
   await repairs.getByRole("button", { name: /^Finish repairs/ }).click();
   // Finishing moves the RO straight on to invoicing.
   await expect(
-    page.getByRole("button", { name: /^Create invoice · \$/ }),
+    page.getByRole("button", { name: /^Prepare invoice · \$/ }),
   ).toBeVisible();
-  await page.goto(jobUrl);
-  const workflow = page.getByRole("region", {
-    name: "Job workflow",
-    exact: true,
-  });
-  const details = workflow.locator("xpath=ancestor::details");
-  // The panel opens itself at the billing stage; only open it when closed.
-  if (
-    (await details.count()) &&
-    !(await details.evaluate((d) => (d as HTMLDetailsElement).open))
-  )
-    await details.locator(":scope > summary").click();
-  await workflow
-    .getByRole("link", { name: "Create invoice", exact: true })
+  // One invoice action on the RO: the step panel. Its terms link opens the
+  // full invoice form.
+  await page
+    .getByRole("link", { name: "Set a due date or terms instead", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Create invoice", exact: true })

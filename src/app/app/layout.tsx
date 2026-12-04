@@ -136,11 +136,11 @@ export default async function ShopLayout({
             <Link
               className="btn new-button"
               href={auto ? "/app/jobs?new=1" : "/app/create"}
-              aria-label="New"
+              aria-label={auto ? "New RO" : "New"}
             >
               <span aria-hidden="true">+</span>
               <span className="new-label" aria-hidden="true">
-                New
+                {auto ? "New RO" : "New"}
               </span>
             </Link>
           )}

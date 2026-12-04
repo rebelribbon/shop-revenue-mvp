@@ -1,6 +1,7 @@
 // Customer attachments, the job file cabinet, and e-sign documents built from
 // the owner's templates. A sent document's text is frozen; the customer's
 // signature, entries and device evidence are sealed into a PDF.
+import { estimateTotals } from "@/lib/estimate-tax";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -640,7 +641,11 @@ export async function jobCabinet(
       id: `est-${v.id}`,
       group: "Created for this job",
       title: `Estimate · version ${v.version}`,
-      detail: money(v.snapshot.totalCents),
+      // Signed: say what was approved and declined, so "Signed" beside the
+      // full estimate never reads as "everything was approved".
+      detail: a
+        ? signedDetail(v.snapshot, a.approvedLineIds)
+        : money(v.snapshot.totalCents),
       at: v.createdAt,
       status: a
         ? "Signed"
@@ -679,7 +684,7 @@ export async function jobCabinet(
         id: `auth-${a.id}`,
         group: "Created for this job",
         title: `Signed approval · version ${v.version}`,
-        detail: `Signed by ${a.signerName}`,
+        detail: `Signed by ${a.signerName} · ${signedDetail(v.snapshot, a.approvedLineIds)}`,
         at: a.createdAt,
         status: "Signed",
         href: `/app/estimates/${v.id}/authorization.pdf`,
@@ -1067,4 +1072,27 @@ export async function readPublicDocumentPdf(token: string) {
     const b64 = r.rows[0]?.pdf as string | null | undefined;
     return b64 ? Buffer.from(b64, "base64") : null;
   });
+}
+
+// "$300.00 approved · $45.00 declined · estimate $345.00" (tax included).
+function signedDetail(
+  snapshot: {
+    lines: { id: string; totalCents: number; taxable?: boolean }[];
+    taxBps: number;
+    totalCents: number;
+  },
+  approvedIds: string[],
+) {
+  const approved = estimateTotals(
+    snapshot.lines.filter((l) => approvedIds.includes(l.id)) as never,
+    snapshot.taxBps,
+  ).totalCents;
+  const declined = snapshot.totalCents - approved;
+  return [
+    `${money(approved)} approved`,
+    declined > 0 ? `${money(declined)} declined` : null,
+    declined > 0 ? `estimate ${money(snapshot.totalCents)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

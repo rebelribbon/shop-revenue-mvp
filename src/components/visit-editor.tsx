@@ -28,6 +28,7 @@ export function VisitEditor({
     serviceAssetId?: string;
     day: string;
     startsAt?: string;
+    reason?: string;
   };
   source: { sourceRecoveryItemId?: string; sourceContactActivityId?: string };
 }) {
@@ -137,7 +138,12 @@ export function VisitEditor({
           required
         />
         <label htmlFor="reason">Reason</label>
-        <input id="reason" name="reason" maxLength={200} />
+        <input
+          id="reason"
+          name="reason"
+          maxLength={200}
+          defaultValue={initial.reason}
+        />
         <label htmlFor="notes">Notes</label>
         <textarea id="notes" name="notes" maxLength={5000} rows={3} />
         {/* Say exactly who is being booked, right above the button. */}

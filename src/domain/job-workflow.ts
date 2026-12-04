@@ -607,3 +607,18 @@ export async function recordJobSharing(
       "Sharing recorded. This is your confirmation, not a delivery receipt.",
   };
 }
+
+/**
+ * What this RO is worth to bill: the work the customer approved (with tax)
+ * once they have signed, otherwise the full estimate. Declined work never
+ * counts toward "ready to invoice" or board totals.
+ */
+export function authorizedCents(
+  flow: Pick<JobWorkflow, "latest" | "approved">,
+): number | null {
+  const latest = flow.latest;
+  if (!latest) return null;
+  if (!latest.authorization) return latest.estimate.snapshot.totalCents;
+  return estimateTotals(flow.approved, latest.estimate.snapshot.taxBps)
+    .totalCents;
+}
