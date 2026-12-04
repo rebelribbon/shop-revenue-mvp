@@ -168,7 +168,10 @@ test("home-service setup creates a real property and equipment job without vehic
       await expect(page.locator("main")).not.toContainText(
         /properties|equipment/i,
       );
-      await page.getByRole("link", { name: "New RO", exact: true }).click();
+      await page
+        .locator("#main-content")
+        .getByRole("link", { name: "New RO", exact: true })
+        .click();
       // Back on automotive, a new RO opens as the vehicle check-in.
       await expect(
         page.getByRole("heading", {

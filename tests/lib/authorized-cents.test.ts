@@ -26,7 +26,9 @@ it("counts only the work the customer approved once they've signed", () => {
   expect(
     authorizedCents({
       latest: {
-        estimate: { snapshot: { totalCents: 15938, taxBps: 625, lines: taxed } },
+        estimate: {
+          snapshot: { totalCents: 15938, taxBps: 625, lines: taxed },
+        },
         authorization: { approvedLineIds: ["p"] },
       } as never,
       approved: [taxed[0]],
