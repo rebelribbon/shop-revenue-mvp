@@ -11,7 +11,11 @@ import {
 import type { ShareRecipient, PacketDocument } from "@/domain/document-sharing";
 import { ContactLaunchLink, useContactLog } from "./correspondence";
 import { smsDraftHref } from "@/lib/sms-draft";
-import { invoiceLinkLine, invoiceSubject } from "@/lib/invoice-pay";
+import {
+  estimateSubject,
+  invoiceLinkLine,
+  invoiceSubject,
+} from "@/lib/invoice-pay";
 
 export type ShareData = ShareRecipient & {
   path: string;
@@ -20,6 +24,7 @@ export type ShareData = ShareRecipient & {
   payOnline?: boolean;
   balanceCents?: number | null;
   invoiceNumber?: number | null;
+  vehicleLabel?: string | null;
 };
 export function DocumentShare({
   id,
@@ -232,7 +237,10 @@ export function DocumentShare({
                       subject:
                         emailSubject.trim() ||
                         (kind === "estimate"
-                          ? `${data.senderName || "Your shop"} — estimate for approval`
+                          ? estimateSubject(
+                              data.senderName || "Your shop",
+                              data,
+                            )
                           : undefined),
                       message:
                         emailMessage.trim() ||
@@ -245,7 +253,21 @@ export function DocumentShare({
                           : [],
                     });
                     setMessage(r.message);
-                    if (r.ok) router.refresh();
+                    if (r.ok) {
+                      // Stay on the Send tab: an invoice opens on Payment
+                      // once it has been sent, and the confirmation below
+                      // would vanish with the tab switch.
+                      const url = new URL(window.location.href);
+                      if (
+                        url.pathname === "/app/invoices" &&
+                        !url.searchParams.get("tab")
+                      ) {
+                        url.searchParams.set("tab", "send");
+                        router.replace(`${url.pathname}${url.search}`, {
+                          scroll: false,
+                        });
+                      } else router.refresh();
+                    }
                   } catch {
                     setMessage(
                       "Email could not be sent. Try again, or use Other ways to send below.",
@@ -325,7 +347,7 @@ export function DocumentShare({
                   value={
                     emailSubject ||
                     (kind === "estimate"
-                      ? `${data.senderName || "Your shop"} — estimate for approval`
+                      ? estimateSubject(data.senderName || "Your shop", data)
                       : invoiceSubject(data.senderName || "Your shop", data))
                   }
                   onChange={(e) => setEmailSubject(e.target.value)}

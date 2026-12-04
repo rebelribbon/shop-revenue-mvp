@@ -371,7 +371,13 @@ function TaskItem({
     : related?.startsWith("/app/jobs?")
       ? "View job"
       : "View details";
-  const canUpdate = !readOnly && !technician && !later && t.source !== "work";
+  // Tasks you added yourself can be finished or dropped early from Coming up;
+  // follow-up rules wait until they are due.
+  const canUpdate =
+    !readOnly &&
+    !technician &&
+    (!later || t.source === "manual") &&
+    t.source !== "work";
   // A stale "Assigned RO" task can be cleared without doing the step.
   const canDismissWork =
     !readOnly && t.source === "work" && t.kindLabel === "Assigned RO";

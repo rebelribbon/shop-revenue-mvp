@@ -857,7 +857,14 @@ export default async function JobsPage({
             <Link
               href={selected ? `/app/jobs?job=${selected.id}` : "/app/jobs"}
             >
-              ← Back to {selected ? "job" : "jobs"}
+              ← Back to{" "}
+              {auto
+                ? selected
+                  ? "RO"
+                  : "repair orders"
+                : selected
+                  ? "job"
+                  : "jobs"}
             </Link>
           </p>
           {auto && !selected && full !== "1" ? (
@@ -2960,7 +2967,9 @@ export default async function JobsPage({
                   <input type="hidden" name="show" value={filter.key} />
                   <div className="job-search-fields">
                     <div>
-                      <label htmlFor="job-search">Find a job</label>
+                      <label htmlFor="job-search">
+                        {auto ? "Find an RO" : "Find a job"}
+                      </label>
                       <div className="search-controls">
                         <input
                           id="job-search"
@@ -3012,7 +3021,9 @@ export default async function JobsPage({
                 <div className="empty-records">
                   <h2>
                     {q
-                      ? "No matching jobs"
+                      ? auto
+                        ? "No matching ROs"
+                        : "No matching jobs"
                       : auto
                         ? "No repair jobs yet"
                         : "No jobs yet"}
@@ -3026,8 +3037,8 @@ export default async function JobsPage({
               ) : (
                 <div className="record-work-sections" aria-label="Jobs">
                   <p className="muted">
-                    {rows.length} matching jobs · Page {pageNumber} of{" "}
-                    {pageCount}
+                    {rows.length} matching {auto ? "ROs" : "jobs"} · Page{" "}
+                    {pageNumber} of {pageCount}
                   </p>
                   {groupWork(visibleRows, (j) => statusOf(j.id))
                     .filter((group) => group.items.length > 0)

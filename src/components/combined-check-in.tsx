@@ -372,7 +372,7 @@ export function CombinedCheckIn({
           </select>
         </div>
         <button className="btn primary" disabled={busy}>
-          {busy ? "Checking in…" : "Create job & assign work"}
+          {busy ? "Checking in…" : "Create RO & assign work"}
         </button>
       </fieldset>
       {message && (

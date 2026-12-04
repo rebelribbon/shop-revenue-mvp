@@ -53,7 +53,7 @@ test("owner uses native controls from appointment through explicit customer deci
   ).toBeVisible();
   const visit = page.locator(".appointment-row").filter({ hasText: concern });
   await visit
-    .getByRole("link", { name: "Start job from visit", exact: true })
+    .getByRole("link", { name: "Start RO from visit", exact: true })
     .click();
   await expect(
     page.getByLabel("Customer concerns / reason for visit", { exact: true }),
@@ -63,7 +63,7 @@ test("owner uses native controls from appointment through explicit customer deci
     .getByLabel("Inspection checklist", { exact: true })
     .selectOption("skip");
   await page
-    .getByRole("button", { name: "Create job & assign work", exact: true })
+    .getByRole("button", { name: "Create RO & assign work", exact: true })
     .click();
   await expect(page).toHaveURL(/\/app\/jobs\?job=[0-9a-f-]+$/);
   const jobUrl = page.url(),

@@ -52,3 +52,12 @@ export function invoiceSubject(
     ? `${shopName} — invoice${number}: ${usd(share.balanceCents)} due`
     : `${shopName} — invoice${number}`;
 }
+
+export function estimateSubject(
+  shop: string,
+  share: { vehicleLabel?: string | null },
+): string {
+  return share.vehicleLabel
+    ? `${shop} — estimate for your ${share.vehicleLabel}`
+    : `${shop} — estimate for approval`;
+}

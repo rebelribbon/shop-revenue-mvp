@@ -1,6 +1,10 @@
 "use server";
 import { z } from "zod";
-import { invoiceLinkLine, invoiceSubject } from "@/lib/invoice-pay";
+import {
+  estimateSubject,
+  invoiceLinkLine,
+  invoiceSubject,
+} from "@/lib/invoice-pay";
 import { getSessionState } from "../auth/session";
 import { assertSessionAssurance } from "../auth/assurance";
 import { withTenant } from "@/db/tenant";
@@ -150,9 +154,9 @@ export async function emailCustomerDocument(raw: unknown) {
         parsed.data.subject ||
         (parsed.data.kind === "invoice"
           ? invoiceSubject(recipient.senderName || "Your shop", recipient)
-          : `${recipient.senderName || "Your shop"} — ${title}`),
+          : estimateSubject(recipient.senderName || "Your shop", recipient)),
       fromName: recipient.senderName,
-      text: `Hello ${recipient.name},\n\n${parsed.data.message || `${recipient.senderName || "Your shop"} has prepared your ${title}.`}\n\n${parsed.data.kind === "estimate" ? `Review and sign here: ${url}` : invoiceLinkLine(recipient, url)}\n\nIf you weren't expecting this, contact the shop directly.\n\n${recipient.senderAddress || ""}`,
+      text: `Hi ${recipient.firstName || recipient.name},\n\n${parsed.data.message || `${recipient.senderName || "Your shop"} has prepared your ${title}.`}\n\n${parsed.data.kind === "estimate" ? `Review and sign here: ${url}` : invoiceLinkLine(recipient, url)}\n\nQuestions? ${recipient.senderPhone ? `Call or text ${recipient.senderName || "the shop"} at ${recipient.senderPhone}.` : "Contact the shop directly."}\n\n${[recipient.senderName, recipient.senderAddress].filter(Boolean).join("\n")}`,
     });
 
     // Best-effort activity record after provider acceptance. A logging failure

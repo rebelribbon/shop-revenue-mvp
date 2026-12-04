@@ -244,7 +244,7 @@ test("combined check-in retains unsaved concerns when switching customer and veh
   );
   await expect(page.getByLabel("Make", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Create job & assign work", exact: true }),
+    page.getByRole("button", { name: "Create RO & assign work", exact: true }),
   ).toBeVisible();
 });
 test("reports exports the chosen real report period", async ({ page }) => {

@@ -30,7 +30,7 @@ export default async function Pricing() {
           <li>Estimates and customer approvals</li>
           <li>Assigned jobs, inspections and time tracking</li>
           <li>Invoices, payments, expenses and reports</li>
-          <li>Owner access plus up to 10 staff and technician logins</li>
+          <li>Owner access plus up to 15 staff and technician logins</li>
         </ul>
         {publicSignupEnabled() && price ? (
           <Link className="btn primary" data-page-primary href="/sign-up">

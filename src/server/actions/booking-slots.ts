@@ -6,6 +6,7 @@ import {
   publishBookingSlots,
   publishSlotsInput,
 } from "@/domain/booking-slots";
+import { sendAppointmentEmail } from "@/domain/appointment-emails";
 import { defineShopAction } from "./define";
 export const publishBookingSlotsAction = defineShopAction({
   name: "publishBookingSlots",
@@ -28,4 +29,9 @@ export const decideBookingReservationAction = defineShopAction({
   }),
   run: ({ tx, meta }, i) =>
     decideBookingReservation(tx, meta, i.reservationId, i.decision),
+  persist: ({ message }) => ({ message }),
+  afterCommit: async ({ confirmation, message }) => {
+    await sendAppointmentEmail(confirmation);
+    return { message };
+  },
 });

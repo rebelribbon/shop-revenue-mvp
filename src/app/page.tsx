@@ -218,7 +218,7 @@ export default async function Home() {
               Advertised price; confirm the actual amount at checkout.
             </p>
           )}
-          <p>Owner access plus up to 10 staff and technician logins.</p>
+          <p>Owner access plus up to 15 staff and technician logins.</p>
           <ul>
             <li>Core CRM and job management</li>
             <li>Estimates, approvals and invoices</li>

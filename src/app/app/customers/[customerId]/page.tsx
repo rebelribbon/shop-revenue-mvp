@@ -507,7 +507,8 @@ export default async function CustomerDetailPage(props: {
                   </div>
                   {!activeJobs.length && (
                     <p className="muted">
-                      No active work. Start a new job or open the work history.
+                      No active work. Start a new {auto ? "RO" : "job"} or open
+                      the work history.
                     </p>
                   )}
                 </article>

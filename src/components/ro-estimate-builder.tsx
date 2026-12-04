@@ -281,11 +281,16 @@ export function RoEstimateBuilder({
       ...r,
       parts: r.parts.map((p, i) => {
         if (i !== partIndex) return p;
-        const previous = markedUpPrice(p.unitCostCents, markup);
+        // No markup set up yet: sell at cost rather than give the part away
+        // at $0. The advisor can still type their own price.
+        const tiers = markup.length
+          ? markup
+          : [{ upToCents: null, markupBps: 0 }];
+        const previous = markedUpPrice(p.unitCostCents, tiers);
         const auto =
           !p.unitPriceCents ||
           (previous !== null && p.unitPriceCents === previous);
-        const next = markedUpPrice(value, markup);
+        const next = markedUpPrice(value, tiers);
         return {
           ...p,
           unitCostCents: value,
@@ -638,6 +643,15 @@ export function RoEstimateBuilder({
                     />
                   </label>
                 </div>
+                {part.description.trim() &&
+                  (!part.unitPriceCents ||
+                    part.unitPriceCents < (part.unitCostCents ?? 0)) && (
+                    <p className="notice" role="note">
+                      {part.unitPriceCents
+                        ? "The customer price is below what you pay for this part."
+                        : "This part has no customer price, so it won’t be charged."}
+                    </p>
+                  )}
               </div>
             ))}
             <button

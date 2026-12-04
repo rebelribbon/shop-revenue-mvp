@@ -297,6 +297,12 @@ test("tracks authorization, work completion, invoicing and payment in one job", 
   // One-tap payment reminder by email, on the invoice's Send tab; the
   // outcome is recorded either way.
   await page.getByRole("link", { name: "Send", exact: true }).click();
+  // Reminders appear once the invoice itself has gone out.
+  await expect(
+    page.getByRole("button", { name: "Email a payment reminder", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Email it", exact: true }).click();
+  await expect(page.getByText(/Submitted to job-/)).toBeVisible();
   await page
     .getByRole("button", { name: "Email a payment reminder", exact: true })
     .click();
