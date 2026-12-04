@@ -131,7 +131,7 @@ export default async function HomePage({
       label: auto ? "Estimates" : "Bids",
       count: t.estimate.count,
       detail: notSent ? `${notSent} not sent` : formatMoney(t.estimate.cents),
-      href: "/app/jobs?view=board",
+      href: "/app/jobs?show=estimates",
       warn: notSent > 0,
     },
     {
@@ -140,20 +140,20 @@ export default async function HomePage({
       detail: notScheduled
         ? `${notScheduled} not scheduled`
         : formatMoney(t.approved.cents),
-      href: "/app/jobs?view=board",
+      href: "/app/jobs?show=approved",
       warn: notScheduled > 0,
     },
     {
       label: auto ? "In the shop" : "In progress",
       count: t.working.count,
       detail: formatMoney(t.working.cents),
-      href: "/app/jobs?view=board",
+      href: "/app/jobs?show=working",
     },
     {
       label: "Ready to invoice",
       count: t.invoice.count,
       detail: formatMoney(t.invoice.cents),
-      href: "/app/jobs?view=board",
+      href: "/app/jobs?show=unbilled",
       warn: t.invoice.count > 0,
     },
     {

@@ -9,6 +9,9 @@ import { vehicle } from "@/db/schema";
 import Link from "next/link";
 import { withTenant } from "@/db/tenant";
 import { listCustomers } from "@/domain/customers";
+import { findJobByNumber } from "@/domain/jobs";
+import { jobReference } from "@/lib/job-reference";
+import { redirect } from "next/navigation";
 import { requireFrontOfficeView } from "@/server/views/shop";
 
 export default async function CustomersPage(props: {
@@ -21,9 +24,12 @@ export default async function CustomersPage(props: {
     getBusinessProfile(tx),
   );
   const auto = isAutomotive(profile?.businessType ?? "automotive");
-  const customers = await withTenant(s.businessId, s.actor, (tx) =>
-    listCustomers(tx, q),
+  const [customers, roMatch] = await withTenant(s.businessId, s.actor, (tx) =>
+    Promise.all([listCustomers(tx, q), q ? findJobByNumber(tx, q) : null]),
   );
+  // Someone holding the paperwork types the RO number: take them to it.
+  if (roMatch && (roMatch.explicit || !customers.length))
+    redirect(`/app/jobs?job=${roMatch.id}`);
   const vehicles = customers.length
     ? await withTenant(s.businessId, s.actor, (tx) =>
         tx
@@ -88,7 +94,7 @@ export default async function CustomersPage(props: {
               defaultValue={q}
               placeholder={
                 auto
-                  ? "Name, phone, plate or last 6 of VIN"
+                  ? "Name, phone, plate, last 6 of VIN or RO #"
                   : "Name, phone, address or serial number"
               }
             />
@@ -103,6 +109,15 @@ export default async function CustomersPage(props: {
           </div>
         </form>
       </RecordSection>
+      {roMatch && (
+        <p className="notice" role="status">
+          <Link href={`/app/jobs?job=${roMatch.id}`}>
+            Open {jobReference(roMatch.id, auto, roMatch.roNumber)}
+            {roMatch.customerName ? ` · ${roMatch.customerName}` : ""}
+            {roMatch.vehicle ? ` · ${roMatch.vehicle}` : ""}
+          </Link>
+        </p>
+      )}
       {!q && <RecentCustomers scope={`${s.businessId}:${s.actor.id}`} />}
       <RecordSection
         title="Customer directory"

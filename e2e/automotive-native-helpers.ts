@@ -24,11 +24,9 @@ export async function createNativeRo(
   await page.getByLabel("Make", { exact: true }).fill("Honda");
   await page.getByLabel("Model", { exact: true }).fill("Civic");
   await page
-    .getByLabel("Customer concerns / reason for visit", { exact: true })
+    .getByLabel("What’s the car here for?", { exact: true })
     .fill(`Brake vibration ${marker}`);
-  await page
-    .getByLabel("Inspection checklist", { exact: true })
-    .selectOption(mode);
+  await page.locator(`input[name="inspectionMode"][value="${mode}"]`).check();
   await page
     .getByRole("button", { name: "Create RO & assign work", exact: true })
     .click();

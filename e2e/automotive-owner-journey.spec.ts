@@ -56,12 +56,12 @@ test("owner uses native controls from appointment through explicit customer deci
     .getByRole("link", { name: "Start RO from visit", exact: true })
     .click();
   await expect(
-    page.getByLabel("Customer concerns / reason for visit", { exact: true }),
+    page.getByLabel("What’s the car here for?", { exact: true }),
   ).toHaveValue(concern);
   await page.getByLabel("Mileage in (optional)", { exact: true }).fill("88001");
   await page
-    .getByLabel("Inspection checklist", { exact: true })
-    .selectOption("skip");
+    .getByRole("radio", { name: "Diagnosis only", exact: true })
+    .check();
   await page
     .getByRole("button", { name: "Create RO & assign work", exact: true })
     .click();
@@ -139,7 +139,9 @@ test("owner uses native controls from appointment through explicit customer deci
     page.getByRole("link", { name: "Open customer estimate", exact: true }),
   ).toBeVisible();
   const emailSince = Date.now();
-  await page.getByRole("button", { name: "Email estimate", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Email estimate", exact: true })
+    .click();
   await expect(
     page.getByText(
       `Submitted to ${email}. Delivery/opening is not yet confirmed.`,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CustomerPicker } from "./customer-picker";
 import type { JobOptions } from "./job-editor";
 import { createAppointmentAction } from "@/server/actions/appointments";
+import { titleCase } from "@/lib/title-case";
 
 const onlyTarget = (
   rows: readonly { id: string; customerId: string }[],
@@ -31,6 +32,10 @@ export function VisitEditor({
   source: { sourceRecoveryItemId?: string; sourceContactActivityId?: string };
 }) {
   const [customer, setCustomer] = useState(initial.customerId ?? ""),
+    [customerName, setCustomerName] = useState(
+      () =>
+        options.customers.find((c) => c.id === initial.customerId)?.name ?? "",
+    ),
     [vehicle, setVehicle] = useState(
       () =>
         initial.vehicleId ??
@@ -83,8 +88,11 @@ export function VisitEditor({
         <CustomerPicker
           options={options.customers}
           value={customer}
-          onChange={(id) => {
+          onChange={(id, name) => {
             setCustomer(id);
+            setCustomerName(
+              name ?? options.customers.find((c) => c.id === id)?.name ?? "",
+            );
             setVehicle(auto ? onlyTarget(options.vehicles, id) : "");
             setAsset(auto ? "" : onlyTarget(options.serviceAssets, id));
           }}
@@ -132,7 +140,26 @@ export function VisitEditor({
         <input id="reason" name="reason" maxLength={200} />
         <label htmlFor="notes">Notes</label>
         <textarea id="notes" name="notes" maxLength={5000} rows={3} />
-        <button className="btn primary" disabled={busy}>
+        {/* Say exactly who is being booked, right above the button. */}
+        <p className="booking-for" role="status">
+          {customer
+            ? `Booking ${customerName || "this customer"}${(() => {
+                const v = auto
+                  ? options.vehicles.find((x) => x.id === vehicle)
+                  : null;
+                const a = !auto
+                  ? options.serviceAssets.find((x) => x.id === asset)
+                  : null;
+                const label = v
+                  ? [v.year, titleCase(v.make), v.model]
+                      .filter(Boolean)
+                      .join(" ")
+                  : a?.displayName;
+                return label ? ` · ${label}` : "";
+              })()}`
+            : "Choose or add the customer to book."}
+        </p>
+        <button className="btn primary" disabled={busy || !customer}>
           {busy ? "Booking…" : "Book visit"}
         </button>
         <p role="status">{message}</p>

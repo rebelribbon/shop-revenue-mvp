@@ -1,3 +1,4 @@
+import { visitJobs } from "@/domain/appointments";
 import { releaseAutomotiveRoAction } from "@/server/actions/automotive-release";
 import { getShopWorkflow, jobHolds } from "@/domain/shop-workflow";
 import { JobHold } from "@/components/job-hold";
@@ -48,6 +49,7 @@ import { listCommonJobs } from "@/domain/common-jobs";
 import { loadJobWorkflows } from "@/domain/job-workflow";
 import {
   JOB_FILTERS,
+  isFocusFilter,
   JOB_STATUSES,
   jobFilter,
   jobStatus,
@@ -61,7 +63,7 @@ import {
   workspaceLabels,
 } from "@/lib/business-types";
 import { localDateKey } from "@/lib/timezone";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { and, eq, desc, inArray, sql } from "drizzle-orm";
 import {
@@ -211,6 +213,13 @@ export default async function JobsPage({
         )
         .where(eq(recommendation.businessId, tx.businessId))
         .limit(1000),
+      // A visit that already has an RO opens that RO, never a second check-in.
+      existingVisitRo:
+        sourceAppointmentId && !job
+          ? ((await visitJobs(tx, [sourceAppointmentId])).get(
+              sourceAppointmentId,
+            )?.jobId ?? null)
+          : null,
       sourceAppointment: sourceAppointmentId
         ? (
             await tx
@@ -417,6 +426,7 @@ export default async function JobsPage({
         : null,
     };
   });
+  if (data.existingVisitRo) redirect(`/app/jobs?job=${data.existingVisitRo}`);
   const techName = (id: string) =>
     id === s.actor.id
       ? "Me"
@@ -3025,6 +3035,14 @@ export default async function JobsPage({
                     </div>
                   </div>
                 </form>
+                {isFocusFilter(filter.key) && (
+                  <p className="notice" role="status">
+                    Showing {rows.length} {filter.label.toLowerCase()}.{" "}
+                    <Link href="/app/jobs?show=all">
+                      View all {auto ? "ROs" : "jobs"}
+                    </Link>
+                  </p>
+                )}
                 <div className="chip-links" role="group" aria-label="Show jobs">
                   {JOB_FILTERS.map((f) => (
                     <Link
@@ -3095,35 +3113,45 @@ export default async function JobsPage({
                               !!approvedEstimate;
                             const nextAction = !canFollowUp
                               ? undefined
-                              : awaiting
+                              : status === "unbilled" && approvedEstimate
                                 ? {
-                                    label: "Follow up",
-                                    href: followUpPath(j.id),
+                                    label: "Prepare invoice",
+                                    href: `/app/invoices?new=1&versionId=${approvedEstimate.id}`,
                                   }
-                                : needsAppointment
+                                : status === "invoiced" && flow?.currentInvoice
                                   ? {
-                                      label: "Book",
-                                      href: `/app/schedule?${new URLSearchParams(
-                                        {
-                                          new: "1",
-                                          customerId:
-                                            approvedEstimate.customerId,
-                                          ...(approvedEstimate.vehicleId
-                                            ? {
-                                                vehicleId:
-                                                  approvedEstimate.vehicleId,
-                                              }
-                                            : {}),
-                                          ...(approvedEstimate.serviceAssetId
-                                            ? {
-                                                serviceAssetId:
-                                                  approvedEstimate.serviceAssetId,
-                                              }
-                                            : {}),
-                                        },
-                                      )}`,
+                                      label: "Open invoice",
+                                      href: `/app/invoices?invoiceId=${flow.currentInvoice.id}`,
                                     }
-                                  : undefined;
+                                  : awaiting
+                                    ? {
+                                        label: "Follow up",
+                                        href: followUpPath(j.id),
+                                      }
+                                    : needsAppointment
+                                      ? {
+                                          label: "Book",
+                                          href: `/app/schedule?${new URLSearchParams(
+                                            {
+                                              new: "1",
+                                              customerId:
+                                                approvedEstimate.customerId,
+                                              ...(approvedEstimate.vehicleId
+                                                ? {
+                                                    vehicleId:
+                                                      approvedEstimate.vehicleId,
+                                                  }
+                                                : {}),
+                                              ...(approvedEstimate.serviceAssetId
+                                                ? {
+                                                    serviceAssetId:
+                                                      approvedEstimate.serviceAssetId,
+                                                  }
+                                                : {}),
+                                            },
+                                          )}`,
+                                        }
+                                      : undefined;
                             const waitingDays = flow?.estimateSharedAt
                               ? Math.max(
                                   0,

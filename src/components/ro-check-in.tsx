@@ -325,9 +325,7 @@ export function RoCheckIn({
       )}
 
       <h2>Customer concerns</h2>
-      <label htmlFor="check-in-concerns">
-        Customer concerns / reason for visit
-      </label>
+      <label htmlFor="check-in-concerns">What’s the car here for?</label>
       <textarea
         id="check-in-concerns"
         rows={4}

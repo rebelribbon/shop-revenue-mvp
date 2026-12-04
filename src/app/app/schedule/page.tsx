@@ -9,8 +9,11 @@ import { requireFrontOfficeView } from "@/server/views/shop";
 import {
   listVisitsRange,
   listAppointmentChoices,
+  visitJobs,
   visitStatusLabel,
 } from "@/domain/appointments";
+import { jobReference } from "@/lib/job-reference";
+import { jobStatusLabels } from "@/lib/job-status";
 import { getBusinessProfile } from "@/domain/business-profile";
 import { calendarDate } from "@/domain/owner-money";
 import { addLocalDays, defaultVisitStart, localDateKey } from "@/lib/timezone";
@@ -46,7 +49,12 @@ export default async function VisitsPage({
     const weekday = new Date(anchor + "T12:00:00Z").getUTCDay();
     const start = addLocalDays(anchor, -((weekday + 6) % 7));
     const visits = await listVisitsRange(tx, start, addLocalDays(start, 7));
+    const ros = await visitJobs(
+      tx,
+      visits.rows.map((r) => r.id),
+    );
     return {
+      ros,
       profile,
       today,
       start,
@@ -226,14 +234,41 @@ export default async function VisitsPage({
                               </span>{" "}
                             </>
                           )}
-                          {a.reason || "Visit"} ·{" "}
-                          {a.servicePlanId && a.status === "cancelled"
-                            ? "Skipped"
-                            : visitStatusLabel(a.status)}
+                          {a.reason || "Visit"}
+                          {!data.ros.has(a.id) && (
+                            <>
+                              {" · "}
+                              {a.servicePlanId && a.status === "cancelled"
+                                ? "Skipped"
+                                : visitStatusLabel(a.status)}
+                            </>
+                          )}
                           {a.planInvoiceId ? " · Billed" : ""}
-                          {a.assignedUserId &&
-                            ` · ${data.techs.find((t) => t.userId === a.assignedUserId)?.name ?? "Team member"}`}
+                          {(data.ros.get(a.id)?.techUserId ??
+                            a.assignedUserId) &&
+                            ` · ${data.techs.find((t) => t.userId === (data.ros.get(a.id)?.techUserId ?? a.assignedUserId))?.name ?? "Team member"}`}
                         </p>
+                        {data.ros.has(a.id) && (
+                          <Link
+                            className="btn primary"
+                            href={`/app/jobs?job=${data.ros.get(a.id)!.jobId}`}
+                          >
+                            Open{" "}
+                            {jobReference(
+                              data.ros.get(a.id)!.jobId,
+                              isAutomotive(
+                                data.profile?.businessType ?? "automotive",
+                              ),
+                              data.ros.get(a.id)!.roNumber,
+                            )}{" "}
+                            ·{" "}
+                            {
+                              jobStatusLabels(
+                                data.profile?.businessType ?? "automotive",
+                              )[data.ros.get(a.id)!.status]
+                            }
+                          </Link>
+                        )}
                         {a.serviceAssetName && (
                           <p>
                             {a.serviceAssetName} · {a.serviceAddress}
@@ -245,6 +280,7 @@ export default async function VisitsPage({
                           </Link>
                         )}
                         {!a.servicePlanId &&
+                          !data.ros.has(a.id) &&
                           (a.vehicleId || a.serviceAssetId) &&
                           a.status !== "cancelled" && (
                             <Link
@@ -259,6 +295,7 @@ export default async function VisitsPage({
                           )}
                       </div>
                       {a.status === "scheduled" &&
+                        !data.ros.has(a.id) &&
                         s.actor.type !== "support" && (
                           <div className="visit-actions">
                             <ActionForm

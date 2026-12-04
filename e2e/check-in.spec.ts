@@ -20,7 +20,7 @@ test("advisor checks a vehicle in from one short screen", async ({
   const submit = page.getByRole("button", { name: "Create RO", exact: true });
   await expect(submit).toBeDisabled();
 
-  await page.getByText("Add customer here").click();
+  await page.getByRole("radio", { name: "New customer", exact: true }).check();
   await page.getByLabel("New customer first name").fill(name);
   await page.getByLabel("New customer last name").fill("TEST");
   await page
@@ -37,7 +37,7 @@ test("advisor checks a vehicle in from one short screen", async ({
   );
   await page.getByLabel("Mileage at check-in", { exact: true }).fill("84250");
   await page
-    .getByLabel("Customer concerns / reason for visit", { exact: true })
+    .getByLabel("What’s the car here for?", { exact: true })
     .fill("Grinding noise when braking. Started last week.");
   await expect(submit).toBeEnabled();
   await submit.click();

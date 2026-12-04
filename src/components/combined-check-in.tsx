@@ -34,6 +34,14 @@ export function CombinedCheckIn({
     [message, setMessage] = useState("");
   const request = useRef(crypto.randomUUID());
   const fixed = !!initial.sourceAppointmentId;
+  const nameOf = (people: { userId: string; name: string }[], id: string) =>
+    (people.find((p) => p.userId === id)?.name ?? "") +
+    (id === currentUserId ? " (you)" : "");
+  const advisorName =
+    nameOf(advisors, initial.advisorUserId ?? currentUserId) || "You";
+  const techName = techs.some((t) => t.userId === currentUserId)
+    ? nameOf(techs, currentUserId)
+    : "Assign later";
   const own = options.vehicles.filter((v) => v.customerId === customer);
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
@@ -117,6 +125,19 @@ export function CombinedCheckIn({
     >
       <fieldset className="hydration-fields" disabled={!ready || busy}>
         <h2>Check in a vehicle</h2>
+        <div>
+          <label htmlFor={`${uid}-customer-concerns-reason-for-v`}>
+            What’s the car here for?
+          </label>
+          <textarea
+            id={`${uid}-customer-concerns-reason-for-v`}
+            name="concerns"
+            rows={3}
+            maxLength={2000}
+            required
+            defaultValue={initial.concerns}
+          />
+        </div>
         {!fixed && (
           <label>
             <input
@@ -291,19 +312,6 @@ export function CombinedCheckIn({
           </div>
         )}
         <div>
-          <label htmlFor={`${uid}-customer-concerns-reason-for-v`}>
-            Customer concerns / reason for visit
-          </label>
-          <textarea
-            id={`${uid}-customer-concerns-reason-for-v`}
-            name="concerns"
-            rows={3}
-            maxLength={2000}
-            required
-            defaultValue={initial.concerns}
-          />
-        </div>
-        <div>
           <label htmlFor={`${uid}-mileage-in-optional`}>
             Mileage in (optional)
           </label>
@@ -316,61 +324,75 @@ export function CombinedCheckIn({
             defaultValue={initial.mileageIn ?? ""}
           />
         </div>
-        <div>
-          <label htmlFor={`${uid}-inspection-checklist`}>
-            Inspection checklist
-          </label>
-          <select
-            id={`${uid}-inspection-checklist`}
-            name="inspectionMode"
-            defaultValue={defaultMode}
-          >
-            <option value="full">Full inspection — 40 points</option>
-            <option value="quick">Quick inspection — 10 points</option>
-            <option value="skip">Diagnosis only — skip checklist</option>
-          </select>
-        </div>
+        <fieldset className="chips" aria-label="Inspection checklist">
+          <legend>Inspection</legend>
+          {(
+            [
+              ["skip", "Diagnosis only"],
+              ["quick", "Quick inspection · 10 points"],
+              ["full", "Full inspection · 40 points"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="inspectionMode"
+                value={value}
+                defaultChecked={defaultMode === value}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         <p>
           Skipped checks are disclosed to the customer. Results start unchecked.
         </p>
-        <div>
-          <label htmlFor={`${uid}-service-advisor`}>Service advisor</label>
-          <select
-            id={`${uid}-service-advisor`}
-            name="advisor"
-            defaultValue={initial.advisorUserId ?? currentUserId}
-            required
-            disabled={!manager}
-          >
-            {advisors.map((a) => (
-              <option key={a.userId} value={a.userId}>
-                {a.name}
-                {a.userId === currentUserId ? " (me)" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-        {!manager && (
-          <input type="hidden" name="advisor" value={currentUserId} />
-        )}
-        <div>
-          <label htmlFor={`${uid}-technician`}>Technician</label>
-          <select
-            id={`${uid}-technician`}
-            name="technician"
-            defaultValue={
-              techs.some((t) => t.userId === currentUserId) ? currentUserId : ""
-            }
-          >
-            <option value="">Assign later</option>
-            {techs.map((t) => (
-              <option key={t.userId} value={t.userId}>
-                {t.name}
-                {t.userId === currentUserId ? " (me)" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Assignments are prefilled; one line the owner can change. */}
+        <details className="checkin-team">
+          <summary>
+            Advisor: {advisorName} · Technician: {techName} · Change
+          </summary>
+          <div>
+            <label htmlFor={`${uid}-service-advisor`}>Service advisor</label>
+            <select
+              id={`${uid}-service-advisor`}
+              name="advisor"
+              defaultValue={initial.advisorUserId ?? currentUserId}
+              required
+              disabled={!manager}
+            >
+              {advisors.map((a) => (
+                <option key={a.userId} value={a.userId}>
+                  {a.name}
+                  {a.userId === currentUserId ? " (me)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+          {!manager && (
+            <input type="hidden" name="advisor" value={currentUserId} />
+          )}
+          <div>
+            <label htmlFor={`${uid}-technician`}>Technician</label>
+            <select
+              id={`${uid}-technician`}
+              name="technician"
+              defaultValue={
+                techs.some((t) => t.userId === currentUserId)
+                  ? currentUserId
+                  : ""
+              }
+            >
+              <option value="">Assign later</option>
+              {techs.map((t) => (
+                <option key={t.userId} value={t.userId}>
+                  {t.name}
+                  {t.userId === currentUserId ? " (me)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        </details>
         <button className="btn primary" disabled={busy}>
           {busy ? "Checking in…" : "Create RO & assign work"}
         </button>
