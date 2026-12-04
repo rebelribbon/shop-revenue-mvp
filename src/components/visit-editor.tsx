@@ -141,7 +141,7 @@ export function VisitEditor({
         <label htmlFor="notes">Notes</label>
         <textarea id="notes" name="notes" maxLength={5000} rows={3} />
         {/* Say exactly who is being booked, right above the button. */}
-        <p className="booking-for" role="status">
+        <p className="booking-for">
           {customer
             ? `Booking ${customerName || "this customer"}${(() => {
                 const v = auto

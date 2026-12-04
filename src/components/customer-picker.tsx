@@ -137,7 +137,7 @@ export function CustomerPicker({
               Showing 50 matches. Type more of the name to narrow the list.
             </p>
           )}
-          <p role="status">{message}</p>
+          {message && <p role="status">{message}</p>}
         </>
       )}
       {mode === "new" && (
@@ -222,7 +222,7 @@ export function CustomerPicker({
           >
             Add and select customer
           </button>
-          <p role="status">{message}</p>
+          {message && <p role="status">{message}</p>}
         </>
       )}
     </section>
