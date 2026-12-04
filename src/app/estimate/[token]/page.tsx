@@ -4,10 +4,8 @@ import { ProposalOpenTracker } from "@/components/proposal-open-tracker";
 import { PrintDocument } from "@/components/invoice-controls";
 import { notFound } from "next/navigation";
 import { readPublicEstimate } from "@/domain/estimates";
-import {
-  AuthorizedTotal,
-  EstimateDocument,
-} from "@/components/estimate-document";
+import { EstimateDocument, formatMoney } from "@/components/estimate-document";
+import { estimateTotals } from "@/lib/estimate-tax";
 import { EstimateSignature } from "@/components/estimate-signature";
 import { CustomerPhotos } from "@/components/media-gallery";
 import { repairGroups } from "@/lib/repair-groups";
@@ -83,37 +81,41 @@ export default async function PublicEstimatePage({
       {e.supplementReason && (
         <p className="notice">Change / supplement: {e.supplementReason}</p>
       )}
-      <p>
-        Review the items below and choose which work to authorize. Your decision
-        is saved for the shop; signing does not charge a card. Payment is
-        requested separately by invoice.
-      </p>
-      <EstimateDocument snapshot={e.snapshot} photoToken={token} />
       {e.authorization ? (
-        <section className="card">
-          <h2>Decision recorded</h2>
-          {e.snapshot.authorizationPolicy && (
-            <p>
-              <a href={`/estimate/${token}/authorization.pdf`}>
-                Download signed authorization PDF
-              </a>
-            </p>
-          )}
-          <p>
-            Your approved and declined items are listed below. The shop can now
-            confirm scheduling and perform only approved work. No payment has
-            been taken by this signature.
-          </p>
-          <AuthorizedTotal
-            snapshot={e.snapshot}
-            ids={e.authorization.approvedLineIds}
-          />
+        // Signed: lead with what they approved so there's no doubt it went
+        // through. The full estimate stays below for reference.
+        <section className="card" role="status">
+          <h2>
+            You approved{" "}
+            {formatMoney(
+              estimateTotals(
+                e.snapshot.lines.filter((l) =>
+                  e.authorization!.approvedLineIds.includes(l.id),
+                ),
+                e.snapshot.taxBps,
+              ).totalCents,
+            )}
+          </h2>
           <p>
             Signed by {e.authorization.signerName} on{" "}
             {new Date(e.authorization.signedAt).toLocaleString("en-US", {
               timeZone: "America/Chicago",
+              dateStyle: "medium",
+              timeStyle: "short",
             })}
+            . No card was charged — the shop will send an invoice when the work
+            is done.
           </p>
+          {e.snapshot.authorizationPolicy && (
+            <p>
+              <a
+                className="btn secondary"
+                href={`/estimate/${token}/authorization.pdf`}
+              >
+                Download signed authorization
+              </a>
+            </p>
+          )}
           <ul>
             {repairGroups(e.snapshot.lines).map((group) => {
               const ids = e.authorization!.approvedLineIds;
@@ -132,8 +134,20 @@ export default async function PublicEstimatePage({
               );
             })}
           </ul>
-          <p>{e.authorization.consentText}</p>
         </section>
+      ) : (
+        <p>
+          Review the items below and choose which work to authorize. Your
+          decision is saved for the shop; signing does not charge a card.
+          Payment is requested separately by invoice.
+        </p>
+      )}
+      <EstimateDocument snapshot={e.snapshot} photoToken={token} />
+      {e.authorization ? (
+        <details className="card">
+          <summary>Authorization wording you agreed to</summary>
+          <p>{e.authorization.consentText}</p>
+        </details>
       ) : (
         <EstimateSignature token={token} snapshot={e.snapshot} />
       )}

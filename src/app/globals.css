@@ -6973,3 +6973,19 @@ main.customer-index-page {
 .invoice-tabs {
   margin-block: 16px;
 }
+
+/* Pricing: the technician's findings sit above the repairs, and a repair
+   still named after the customer's concern offers the found repair names. */
+.ro-tech-findings ul {
+  margin: 0;
+  padding-left: 24px;
+}
+.ro-pricing-description .notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ro-pricing-description .notice p {
+  flex-basis: 100%;
+  margin: 0;
+}

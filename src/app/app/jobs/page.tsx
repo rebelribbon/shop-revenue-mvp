@@ -922,6 +922,22 @@ export default async function JobsPage({
               laborRateCents={data.profile?.laborSellRateCents}
               laborCostCents={data.profile?.laborCostRateCents}
               partsTaxable={data.profile?.partsTaxableDefault}
+              findings={{
+                concern: estimateInitial.concerns,
+                diagnosis: data.inspection.assessment?.diagnosis,
+                items: data.inspection.items.flatMap((item) =>
+                  item.status === "watch" || item.status === "fix"
+                    ? [
+                        {
+                          label: item.label,
+                          status: item.status,
+                          note: item.note,
+                          recommendedWork: item.recommendedWork,
+                        },
+                      ]
+                    : [],
+                ),
+              }}
             />
           ) : (
             <JobEditor
@@ -2134,19 +2150,25 @@ export default async function JobsPage({
                                   }
                                 />
                               ) : (
+                                // The step panel above already offers "Price
+                                // repairs"; only flows without it need one here.
+                                !inspectionFirst && (
+                                  <Link
+                                    className="btn primary"
+                                    href={`/app/jobs?edit=${selected.id}`}
+                                  >
+                                    Price repairs
+                                  </Link>
+                                )
+                              )}
+                              {draftLines.length > 0 && (
                                 <Link
-                                  className="btn primary"
+                                  className="ro-edit-pricing-link"
                                   href={`/app/jobs?edit=${selected.id}`}
                                 >
-                                  Finish parts &amp; labor
+                                  Edit pricing
                                 </Link>
                               )}
-                              <Link
-                                className="ro-edit-pricing-link"
-                                href={`/app/jobs?edit=${selected.id}`}
-                              >
-                                Edit parts &amp; labor
-                              </Link>
                             </>
                           ) : flow?.latest ? (
                             <>
@@ -2467,18 +2489,22 @@ export default async function JobsPage({
                               <p className="muted">
                                 {needsEstimateDraft
                                   ? "Your priced work is available as a draft below. Review it and finalize it here."
-                                  : "Finish parts and labor pricing to generate a draft estimate."}
+                                  : "Price the repairs to create a draft estimate."}
                               </p>
                             )}
                           </div>
-                          {auto && data.inspection?.complete && (
-                            <Link
-                              className="btn secondary"
-                              href={`/app/jobs?edit=${selected.id}`}
-                            >
-                              Edit parts and labor
-                            </Link>
-                          )}
+                          {auto &&
+                            data.inspection?.complete &&
+                            !flow?.latest?.estimate && (
+                              <Link
+                                className="btn secondary"
+                                href={`/app/jobs?edit=${selected.id}`}
+                              >
+                                {draftLines.length > 0
+                                  ? "Edit pricing"
+                                  : "Price repairs"}
+                              </Link>
+                            )}
                           {s.actor.type !== "support" && (
                             <details className="docs-add-menu">
                               <summary className="btn secondary">
@@ -2515,14 +2541,16 @@ export default async function JobsPage({
                           )}
                         </section>
                       )}
-                      {needsEstimateDraft && data.inspection?.complete && (
-                        <Link
-                          className="ro-edit-pricing-link"
-                          href={`/app/jobs?edit=${selected.id}`}
-                        >
-                          Edit parts &amp; labor
-                        </Link>
-                      )}
+                      {needsEstimateDraft &&
+                        data.inspection?.complete &&
+                        draftLines.length > 0 && (
+                          <Link
+                            className="ro-edit-pricing-link"
+                            href={`/app/jobs?edit=${selected.id}`}
+                          >
+                            Edit pricing
+                          </Link>
+                        )}
                       {needsEstimateDraft &&
                         draftLines.length > 0 &&
                         s.actor.type !== "support" &&

@@ -207,7 +207,7 @@ export function RoStageSummary({
       : !hasEstimate
         ? hasPricedDraft
           ? "Review & finalize packet"
-          : "Price parts & labor"
+          : "Price repairs"
         : ["ready", "working"].includes(stage ?? "")
           ? technicianHref
             ? "Do the approved repairs"

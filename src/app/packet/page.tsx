@@ -6,10 +6,8 @@ import {
   readPublicDocument,
   unsafeCustomerPricedChangeOrder,
 } from "@/domain/documents";
-import {
-  EstimateDocument,
-  AuthorizedTotal,
-} from "@/components/estimate-document";
+import { EstimateDocument, formatMoney } from "@/components/estimate-document";
+import { estimateTotals } from "@/lib/estimate-tax";
 import { EstimateSignature } from "@/components/estimate-signature";
 import { SignDocument } from "@/components/sign-document";
 
@@ -64,7 +62,11 @@ export default async function CustomerPacketPage({
   return (
     <HydratedMain id="main-content" tabIndex={-1}>
       <ProposalOpenTracker token={estimateToken} />
-      <h1>Review and authorize your service</h1>
+      <h1>
+        {done === total
+          ? "You’re all set"
+          : "Review and authorize your service"}
+      </h1>
       <p className="muted">
         {estimate.snapshot.shopName} · {estimate.snapshot.customerName}
       </p>
@@ -85,16 +87,51 @@ export default async function CustomerPacketPage({
             </li>
           ))}
         </ol>
-        <p>
-          Only the shop sets work and prices. Your signature authorizes the
-          selected items; it does not take payment. You can decline work.
-        </p>
+        {done < total && (
+          <p>
+            Only the shop sets work and prices. Your signature authorizes the
+            selected items; it does not take payment. You can decline work.
+          </p>
+        )}
       </section>
 
       <section aria-label="Estimate approval">
         <h2>1. Estimate and work authorization</h2>
         {estimate.supplementReason && (
           <p className="notice">Updated work: {estimate.supplementReason}</p>
+        )}
+        {estimate.authorization && (
+          <section className="card" role="status">
+            <h3>
+              You approved{" "}
+              {formatMoney(
+                estimateTotals(
+                  estimate.snapshot.lines.filter((l) =>
+                    estimate.authorization!.approvedLineIds.includes(l.id),
+                  ),
+                  estimate.snapshot.taxBps,
+                ).totalCents,
+              )}
+            </h3>
+            <p>
+              Signed by {estimate.authorization.signerName} on{" "}
+              {new Date(estimate.authorization.signedAt).toLocaleString(
+                "en-US",
+                {
+                  timeZone: "America/Chicago",
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                },
+              )}
+              . No card was charged.
+            </p>
+            <a
+              className="btn secondary"
+              href={`/estimate/${estimateToken}/authorization.pdf`}
+            >
+              Download signed authorization
+            </a>
+          </section>
         )}
         {(!stepped || estimate.authorization) && (
           <EstimateDocument
@@ -109,19 +146,7 @@ export default async function CustomerPacketPage({
             only work you approve, plus applicable tax.
           </p>
         )}
-        {estimate.authorization ? (
-          <section className="card">
-            <h3>Estimate authorization recorded</h3>
-            <AuthorizedTotal
-              snapshot={estimate.snapshot}
-              ids={estimate.authorization.approvedLineIds}
-            />
-            <p>Signed by {estimate.authorization.signerName}</p>
-            <a href={`/estimate/${estimateToken}/authorization.pdf`}>
-              Download your signed approval
-            </a>
-          </section>
-        ) : (
+        {!estimate.authorization && (
           <EstimateSignature
             token={estimateToken}
             snapshot={estimate.snapshot}

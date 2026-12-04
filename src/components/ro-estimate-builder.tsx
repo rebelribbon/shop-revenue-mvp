@@ -115,8 +115,21 @@ export function RoEstimateBuilder({
   requote = false,
   declined = [],
   earlierDeclined = [],
+  findings,
 }: {
   initial: JobInput;
+  // What the customer asked for and what the technician found, shown beside
+  // pricing so the advisor prices (and names) the actual repair.
+  findings?: {
+    concern?: string | null;
+    diagnosis?: string | null;
+    items: {
+      label: string;
+      status: "watch" | "fix";
+      note: string;
+      recommendedWork?: string | null;
+    }[];
+  };
   // Opened to offer declined work at a new price.
   requote?: boolean;
   // Names of repairs the customer declined on the signed estimate.
@@ -405,6 +418,43 @@ export function RoEstimateBuilder({
           again; their earlier decision stays on record.
         </p>
       )}
+      {findings &&
+        (findings.diagnosis?.trim() ||
+          findings.concern?.trim() ||
+          findings.items.length > 0) && (
+          <section
+            className="card ro-tech-findings"
+            aria-label="Technician findings"
+          >
+            <h3>What the technician found</h3>
+            {findings.concern?.trim() && (
+              <p>
+                <strong>Customer concern:</strong> {findings.concern}
+              </p>
+            )}
+            {findings.diagnosis?.trim() && (
+              <p>
+                <strong>Diagnosis:</strong> {findings.diagnosis}
+              </p>
+            )}
+            {findings.items.length > 0 && (
+              <ul>
+                {findings.items.map((item) => (
+                  <li key={item.label}>
+                    <strong>
+                      {item.label} ({item.status === "fix" ? "Fail" : "Caution"}
+                      ):
+                    </strong>{" "}
+                    {item.note}
+                    {item.recommendedWork?.trim()
+                      ? ` → ${item.recommendedWork}`
+                      : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       {!markup.length && (
         <p className="muted">
           Tip: set your parts markup once in{" "}
@@ -445,7 +495,11 @@ export function RoEstimateBuilder({
             className="ro-pricing-description"
             // Opens for a repair with no name yet and stays open while the
             // advisor types; tying it to the name closed it on the first key.
-            open={describing.has(repair.id) || !repair.name}
+            open={
+              describing.has(repair.id) ||
+              !repair.name ||
+              isGenericRequest(repair.name)
+            }
             onToggle={(e) => {
               const open = (e.currentTarget as HTMLDetailsElement).open;
               setDescribing((current) => {
@@ -461,6 +515,25 @@ export function RoEstimateBuilder({
                 ? "Edit repair description"
                 : "Describe repair"}
             </summary>
+            {isGenericRequest(repair.name) && (
+              <div className="notice" role="note">
+                <p>
+                  This is still the customer’s original concern. Name the repair
+                  you found so the customer approves the actual work.
+                </p>
+                {suggestions(findings, repairs).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="btn secondary"
+                    disabled={!ready || pending}
+                    onClick={() => change(repair.id, (r) => ({ ...r, name }))}
+                  >
+                    Use “{name}”
+                  </button>
+                ))}
+              </div>
+            )}
             <label>
               Repair description
               <input
@@ -811,4 +884,26 @@ export function RoEstimateBuilder({
       }
     </section>
   );
+}
+
+// The repair made from the customer's concern starts as "Diagnose and repair:
+// <concern>" until the advisor names what was actually found.
+function isGenericRequest(name: string) {
+  return /^Diagnose and repair:/i.test(name.trim());
+}
+
+// Repair names the technician already wrote that aren't on the estimate yet.
+function suggestions(
+  findings: { items: { recommendedWork?: string | null }[] } | undefined,
+  repairs: { name: string }[],
+) {
+  const taken = new Set(repairs.map((r) => r.name.trim().toLowerCase()));
+  return [
+    ...new Set(
+      (findings?.items ?? [])
+        .map((i) => i.recommendedWork?.trim() ?? "")
+        .filter((w) => w && !taken.has(w.toLowerCase()))
+        .map((w) => w.slice(0, 130)),
+    ),
+  ].slice(0, 3);
 }
